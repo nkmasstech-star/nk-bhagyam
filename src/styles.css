@@ -589,3 +589,9 @@ html,body{overflow-x:clip;max-width:100%}
 .tool{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
 .tool b{font-family:Poppins;font-weight:700;font-size:12.5px;line-height:1.2;color:var(--red2);text-align:center}.tool svg{width:28px;height:28px;color:var(--mute)}
 .dtile{background:#111827}.dtile .dia{background:var(--red2)}
+/* NK: bigger Today tiles, smaller cards below */
+.tnwrap{margin:4px 10px 14px}.tnwrap .tncard{gap:8px;padding:10px}
+.dtile{border-radius:16px}.dtile .dia{width:76%}.dtile .dia b{font-size:12.5px;max-width:74px}
+.qcards{gap:8px;margin:0 12px 12px}.qcard{padding:10px 12px;border-radius:14px}.qcard b{font-size:13px}.qcard svg{width:22px;height:22px}
+.tncard.tools{margin:0 12px;padding:8px;gap:8px}.tool{aspect-ratio:auto;padding:10px 4px;gap:6px;border-radius:12px}.tool b{font-size:11px}.tool svg{width:20px;height:20px}
+.dtile .dia{width:68%}

@@ -41,7 +41,7 @@ export function NKHome({ draws }) {
       <div class="qcards">
         <button class="qcard" onClick={() => go('/poll')}><b>Voting<br />Numbers</b><IcBar /></button>
         <button class="qcard" onClick={() => go('/lucky')}><b>Lucky Number<br />Generator</b><IcSlot /></button>
-        <button class="qcard" onClick={() => go('/h3')}><b>Winning<br />Proof</b><IcProof /></button>
+        <button class="qcard" onClick={() => go('/h3')}><b>Winnings</b><IcProof /></button>
         <button class="qcard" onClick={() => go('/nkmsg')}><b>Message &amp;<br />Points</b><IcMsg /></button>
       </div>
       <div class="tncard tools">
