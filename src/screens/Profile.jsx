@@ -8,6 +8,7 @@ import { Avatar, AVATAR_THEMES } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
 import { Tick } from '../social/Tick.jsx';
 import { KINDS, prefs, setPref, notes, markRead } from '../data/notify.js';
+import { deleteMyPosts, deleteAccountCloud } from '../social/store.js';
 import { photoOf, setPhoto, removePhoto, photoChangesLeft, PHOTO_MAX_CHANGES } from '../social/photo.js';
 import { PostCard, WinBadge, Composer, useSocial, Fab } from './Community.jsx';
 import { me, userInfo, winStats, followingOf, followersOf, toggleFollow, userPosts, visible, savedPosts, myLucky, myPicks, matchSets, postedToday, postWindow, renameMe, setAvatar, validName, NAME_EDITS, NAME_MAX, AVATAR_EDITS } from '../social/store.js';
@@ -158,7 +159,7 @@ export function Settings() {
   };
   const member = isMember(); const user = me();
   const setLanguage = (k) => { if (k === lang) return; ls.set('nk_lang', k); location.reload(); };
-  const del = (label, keys) => { if (confirm(`${label}? This cannot be undone.`)) { clearKeys(keys); window.dispatchEvent(new Event('nk-social')); tick((x) => x + 1); toast('Deleted'); } };
+  const del = (label, keys) => { if (confirm(`${label}? This cannot be undone.`)) { clearKeys(keys); if (keys.includes('nk_posts')) deleteMyPosts(); window.dispatchEvent(new Event('nk-social')); tick((x) => x + 1); toast('Deleted'); } };
   return (
     <div>
       <BackBar title="Settings" />
@@ -200,7 +201,7 @@ export function Settings() {
         <div class="lr tcol"><b>Account</b></div>
         <div class="lr"><span class="li2">👤</span><b>{member ? 'Signed in' : 'Guest mode'}<br /><small>{member ? 'Google account' : 'Sign in to post and use the Community'}</small></b>{member ? <button class="sbtn" onClick={() => { signOut(); go('/home'); }}>Sign out</button> : <button class="sbtn" onClick={() => { signInGoogle(); }}>Sign in</button>}</div>
         {member && !confirmDel && <button class="lr" onClick={() => setConfirmDel(true)}><span class="li2">⚠</span><b style="color:#E5484D">Delete my account</b><span>›</span></button>}
-        {member && confirmDel && <div class="lr tcol"><b>This permanently deletes your profile, posts and saved items. It cannot be undone.</b><div style="display:flex;gap:8px;margin-top:8px;width:100%"><button class="qbtn ghost" style="height:42px" onClick={() => setConfirmDel(false)}>Cancel</button><button class="qbtn" style="height:42px;background:#E5484D" onClick={() => { clearKeys(['nk_me', 'nk_posts', 'nk_saved', 'nk_likes', 'nk_follow', 'nk_picks', 'nk_lucky', 'nk_spend', 'nk_spend_budget', 'nk_blocks', 'nk_hide', 'nk_reports', 'nk_photo']); signOut(); toast('Account deleted'); go('/home'); }}>Delete</button></div></div>}
+        {member && confirmDel && <div class="lr tcol"><b>This permanently deletes your profile, posts and saved items. It cannot be undone.</b><div style="display:flex;gap:8px;margin-top:8px;width:100%"><button class="qbtn ghost" style="height:42px" onClick={() => setConfirmDel(false)}>Cancel</button><button class="qbtn" style="height:42px;background:#E5484D" onClick={async () => { await deleteAccountCloud(); clearKeys(['nk_me', 'nk_posts', 'nk_saved', 'nk_likes', 'nk_follow', 'nk_picks', 'nk_lucky', 'nk_spend', 'nk_spend_budget', 'nk_blocks', 'nk_hide', 'nk_reports', 'nk_photo']); signOut(); toast('Account deleted'); go('/home'); }}>Delete</button></div></div>}
       </div>
       <div class="disc">{APP.full} · version {APP.version}</div>
       {picSheet && (

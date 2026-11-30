@@ -2,7 +2,8 @@
 // any size can be picked; the phone crops it to a square and squeezes it under 100 KB.
 // A player can set a photo 3 times in total. Going back to a sticker does not use a change.
 // 3 reports hide a photo for everyone (back to the sticker).
-// For now the photo is kept on this phone; with the online community it moves to Firebase Storage (avatars/{uid}.jpg).
+// Kept on this phone and in the player's profile online (users/{uid}.photo, under 100 KB), so everyone sees it.
+import { photoOfUser, setPhotoCloud } from './store.js';
 export const PHOTO_MAX_CHANGES = 3;
 export const PHOTO_HIDE_AT = 3;
 const MAX_BYTES = 100 * 1024;
@@ -10,7 +11,7 @@ const KEY = 'nk_photo';
 const bump = () => window.dispatchEvent(new Event('nk-social'));
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
 
-export const photoOf = (uid) => { if (uid !== 'me') return ''; const p = read(); return p.url && (p.reports || 0) < PHOTO_HIDE_AT ? p.url : ''; };
+export const photoOf = (uid) => { if (uid !== 'me') return photoOfUser(uid); const p = read(); return p.url && (p.reports || 0) < PHOTO_HIDE_AT ? p.url : photoOfUser('me'); };
 export const photoChangesLeft = () => PHOTO_MAX_CHANGES - (read().edits || 0);
 
 function loadImage(file) {
@@ -42,7 +43,9 @@ export async function setPhoto(file) {
   let blob;
   try { blob = await compressPhoto(file); } catch (e) { return { error: 'This picture could not be used. Try another one.' }; }
   const p = read();
-  try { localStorage.setItem(KEY, JSON.stringify({ url: await toData(blob), edits: (p.edits || 0) + 1, reports: 0 })); } catch (e) { return { error: 'Could not save the photo. Try a smaller picture.' }; }
+  const url = await toData(blob);
+  try { localStorage.setItem(KEY, JSON.stringify({ url, edits: (p.edits || 0) + 1, reports: 0 })); } catch (e) { return { error: 'Could not save the photo. Try a smaller picture.' }; }
+  setPhotoCloud(url);
   bump(); return { ok: true };
 }
-export function removePhoto() { const p = read(); localStorage.setItem(KEY, JSON.stringify({ edits: p.edits || 0 })); bump(); return { ok: true }; }
+export function removePhoto() { const p = read(); localStorage.setItem(KEY, JSON.stringify({ edits: p.edits || 0 })); setPhotoCloud(''); bump(); return { ok: true }; }

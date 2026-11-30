@@ -1,94 +1,124 @@
-// Community + profile layer (same features as Q Spot 4D).
-// For now everything is kept on this phone with sample players; it moves to Firebase (shared for all users) later.
+// Community + profile layer — live on Firebase (project malabar-results).
+// Screens read this cache synchronously; every change from the server fires "nk-social" so they redraw.
+// Your own uid shows as 'me' inside the app (own posts, own profile); other players keep their real uid.
+import { collection, doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, where, increment, writeBatch } from 'firebase/firestore';
+import { db, auth } from '../firebase.js';
 import { istNow, dmy, parseDmy, GAMES, inr } from '../data/games.js';
-import { resultOrSample, finalResult } from '../data/predictions.js';
+import { finalResult } from '../data/predictions.js';
 import { readResult } from '../data/results.js';
 import { addNote } from '../data/notify.js';
+import { checkComment } from './textguard.js';
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
 const bump = () => window.dispatchEvent(new Event('nk-social'));
-// TEST ONLY until Firebase: a few sample players react to your new post so the bell and push flow can be tried
-function sampleActivity(id) {
-  const P = PLAYERS;
-  setTimeout(() => addNote('likes', `${P[0].name} liked your post`, 'Tap to open your post', `/post/${id}`), 12000);
-  setTimeout(() => addNote('comments', `${P[1].name} commented on your post`, '"Nice numbers, all the best!"', `/post/${id}?c=1`), 25000);
-  setTimeout(() => addNote('follows', `${P[2].name} started following you`, 'Tap to see their profile', `/user/${P[2].uid}`), 40000);
-}
+const fail = () => window.dispatchEvent(new Event('nk-cloud-error'));
 
 export const NAME_EDITS = 3;
 export const AVATAR_EDITS = 3;
 export const NAME_MAX = 25;
 export const MAX_SETS = 4;
-export const FOLLOW_MIN = 4; // winning % shows after this many checked posts
-export const CUTOFF_MIN = 13 * 60; // edit/delete until 1:00 PM IST (2 hours before the 3:00 PM draw)
+export const FOLLOW_MIN = 4;
+export const CUTOFF_MIN = 13 * 60; // edit/delete until 1:00 PM IST on the draw day
 export const REPORT_REASONS = ['Spam or advertising', 'Abuse or hate', 'Scam or false claim', 'Adult or inappropriate content', 'Other'];
-
 const today = () => dmy(istNow());
-const addDays = (s, n) => { const d = parseDmy(s); d.setDate(d.getDate() + n); return dmy(d); };
 const gameOf = (date) => GAMES[parseDmy(date).getDay()];
 const nowMin = () => { const n = istNow(); return n.getHours() * 60 + n.getMinutes(); };
 
+// ---------- cache ----------
+const C = { posts: [], users: {}, likes: {}, following: {}, comments: {}, members: {}, ready: false };
+let myUid = null;
+const toMe = (u) => (u && u === myUid ? 'me' : u);
+const realUid = (u) => (u === 'me' ? myUid : u);
+const fix = (d) => { const x = { id: d.id, ...d.data() }; x.uid = toMe(x.uid); return x; };
+export const cloudReady = () => C.ready;
+
 // ---------- me ----------
 export function me() {
-  let u = read('nk_me', null);
-  if (!u) { u = { uid: 'me', name: 'Malabar Player', avatar: 912, nameEdits: 0, avatarEdits: 0, joined: today() }; write('nk_me', u); }
-  return u;
+  const a = read('nk_auth', null) || {};
+  const u = read('nk_me', null) || { name: a.name || 'Malabar Player', avatar: 912, nameEdits: 0, avatarEdits: 0 };
+  const cu = myUid && C.users[myUid];
+  return { uid: 'me', ...u, ...(cu ? { name: cu.name || u.name, avatar: cu.avatar != null ? cu.avatar : u.avatar, followers: cu.followers || 0, photo: cu.photo || '' } : {}) };
 }
+const saveMe = (patch) => { const u = { ...read('nk_me', {}), ...patch }; write('nk_me', u); if (myUid) { C.users[myUid] = { ...(C.users[myUid] || {}), ...patch }; updateDoc(doc(db, 'users', myUid), patch).catch(fail); } bump(); };
 export const validName = (s) => s.length >= 2 && s.length <= NAME_MAX && /^[\p{L}\p{M} ]+$/u.test(s);
 export function renameMe(name) {
   const u = me(); const n = name.trim().replace(/\s+/g, ' ');
   if ((u.nameEdits || 0) >= NAME_EDITS) return { error: 'No name changes left.' };
   if (!validName(n)) return { error: 'Use letters only (2 to 25).' };
-  const nu = { ...u, name: n, nameEdits: (u.nameEdits || 0) + 1 }; write('nk_me', nu); bump(); return { user: nu };
+  saveMe({ name: n, nameEdits: (u.nameEdits || 0) + 1 }); return { user: me() };
 }
 export function setAvatar(a) {
   const u = me();
   if (a === u.avatar) return { user: u };
   if ((u.avatarEdits || 0) >= AVATAR_EDITS) return { error: 'No avatar changes left.' };
-  const nu = { ...u, avatar: a, avatarEdits: (u.avatarEdits || 0) + 1 }; write('nk_me', nu); bump(); return { user: nu };
+  saveMe({ avatar: a, avatarEdits: (u.avatarEdits || 0) + 1 }); return { user: me() };
 }
+export const setPhotoCloud = (photo) => saveMe({ photo: photo || '' });
+export const photoOfUser = (uid) => { const u = C.users[realUid(uid)]; return (u && (u.photoReports || 0) < 3 && u.photo) || ''; };
 
-// ---------- sample players & posts (until the online community is connected) ----------
-const PLAYERS = [
-  { uid: 'u1', name: 'Rajesh Kumar', avatar: 101, followers: 128 },
-  { uid: 'u2', name: 'Anitha', avatar: 25, followers: 86 },
-  { uid: 'u3', name: 'Suresh Babu', avatar: 437, followers: 241 },
-  { uid: 'u4', name: 'Lakshmi', avatar: 662, followers: 54 },
-  { uid: 'u5', name: 'Muthu', avatar: 318, followers: 173 },
-  { uid: 'u6', name: 'Faisal', avatar: 944, followers: 97 },
-];
-let seed = 11;
-const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-const rn = (len) => String(Math.floor(rnd() * 10 ** len)).padStart(len, '0');
-function samplePosts() {
-  const out = []; const t = today();
-  for (let k = 0; k < 12; k += 1) {
-    const date = addDays(t, -k);
-    PLAYERS.forEach((p, i) => {
-      seed = (parseDmy(date).getTime() / 864e5 + i * 31) % 233280;
-      if (rnd() < 0.3) return;
-      const res = resultOrSample({ date, code: gameOf(date).code + '-1' });
-      const sets = [];
-      const n = 2 + Math.floor(rnd() * 3);
-      for (let j = 0; j < n; j += 1) sets.push(rnd() < 0.5 ? rn(3) : rn(4));
-      // some players hit now and then (taken from that day's sample result)
-      if (k > 0 && rnd() < 0.12 && res.lower && res.lower[3]) { const pool = res.lower[3].list; sets[0] = pool[Math.floor(rnd() * pool.length)]; }
-      if (k > 0 && rnd() < 0.04 && res.first) sets[1] = res.first.ticket.slice(-3);
-      out.push({ id: `s${i}_${date}`, uid: p.uid, day: date, at: parseDmy(date).getTime() + (8 + i) * 36e5, sets: [...new Set(sets)], edited: false, up: 3 + Math.floor(rnd() * 60), sample: true });
+// ---------- players ----------
+const asked = new Set();
+export async function fetchUsers(ids) {
+  const need = [...new Set(ids.map(realUid))].filter((i) => i && !C.users[i] && !asked.has(i));
+  need.forEach((i) => asked.add(i));
+  await Promise.all(need.map(async (i) => { try { const s = await getDoc(doc(db, 'users', i)); if (s.exists()) C.users[i] = { uid: i, ...s.data() }; } catch (e) { asked.delete(i); } }));
+  if (need.length) bump();
+}
+export const userInfo = (uid) => { if (uid === 'me') return me(); const u = C.users[uid]; return u ? { uid, ...u } : { uid, name: 'Player', avatar: 0, followers: 0 }; };
+
+// ---------- sign-in: create / read my profile, start my live data ----------
+let unsubs = []; let postsUnsub = null;
+export function startPosts() {
+  if (postsUnsub) return;
+  postsUnsub = onSnapshot(query(collection(db, 'posts'), orderBy('at', 'desc'), limit(150)), (snap) => {
+    const mine = C.posts.filter((p) => p.uid === 'me');
+    const m = new Map(); [...mine, ...snap.docs.map(fix)].forEach((p) => m.set(p.id, p));
+    C.posts = [...m.values()].sort((a, b) => b.at - a.at); C.ready = true; bump();
+    fetchUsers(C.posts.map((p) => p.uid).filter((u) => u !== 'me'));
+  }, () => { C.ready = true; bump(); });
+}
+export async function startUser(uid, profile) {
+  if (myUid === uid) return;
+  stopUser(); myUid = uid;
+  try {
+    const ref = doc(db, 'users', uid); const s = await getDoc(ref);
+    if (s.exists()) { C.users[uid] = { uid, ...s.data() }; write('nk_me', { ...read('nk_me', {}), ...s.data() }); }
+    else { const u = { name: (profile && profile.name || 'Malabar Player').replace(/[^\p{L}\p{M} ]/gu, '').trim().slice(0, NAME_MAX) || 'Malabar Player', avatar: Math.floor(Math.random() * 1000), nameEdits: 0, avatarEdits: 0, followers: 0, created: Date.now() }; await setDoc(ref, u); C.users[uid] = { uid, ...u }; write('nk_me', u); }
+  } catch (e) { fail(); }
+  unsubs.push(onSnapshot(query(collection(db, 'posts'), where('uid', '==', uid), limit(100)), (s) => {
+    const others = C.posts.filter((p) => p.uid !== 'me');
+    C.posts = [...others, ...s.docs.map(fix)].sort((a, b) => b.at - a.at); bump();
+  }, () => {}));
+  unsubs.push(onSnapshot(collection(db, 'users', uid, 'likes'), (s) => { C.likes = {}; s.forEach((d) => { C.likes[d.id] = 1; }); bump(); }, () => {}));
+  unsubs.push(onSnapshot(collection(db, 'users', uid, 'following'), (s) => { C.following = {}; s.forEach((d) => { C.following[d.id] = 1; }); bump(); fetchUsers(Object.keys(C.following)); }, () => {}));
+  // likes / comments / follows from other players -> the bell (each item once)
+  unsubs.push(onSnapshot(query(collection(db, 'users', uid, 'inbox'), orderBy('at', 'desc'), limit(50)), (s) => {
+    s.docs.forEach((d) => {
+      const x = d.data(); const kind = x.type === 'like' ? 'likes' : x.type === 'comment' ? 'comments' : x.type === 'share' ? 'shares' : 'follows';
+      const title = x.type === 'like' ? `${x.from} liked your post` : x.type === 'comment' ? `${x.from} commented on your post` : x.type === 'share' ? `${x.from} shared your post` : `${x.from} started following you`;
+      const to = x.type === 'follow' ? `/user/${x.fromUid}` : `/post/${x.postId}${x.type === 'comment' ? '?c=1' : ''}`;
+      addNote(kind, title, x.text ? `"${x.text}"` : 'Tap to open', to, 'in_' + d.id);
     });
-  }
-  return out;
+  }, () => {}));
+  bump();
 }
-let cache = null;
-const sample = () => { const t = today(); if (!cache || cache.t !== t) cache = { t, list: samplePosts() }; return cache.list; };
-
-export const userInfo = (uid) => (uid === 'me' ? me() : PLAYERS.find((p) => p.uid === uid) || { uid, name: 'Player', avatar: 0, followers: 0 });
+export function stopUser() { unsubs.forEach((u) => u()); unsubs = []; myUid = null; C.likes = {}; C.following = {}; C.posts = C.posts.filter((p) => p.uid !== 'me'); bump(); }
+const ok = () => !!(auth.currentUser && myUid);
+function inbox(toUid, type, postId, text) {
+  const to = realUid(toUid); if (!ok() || !to || to === myUid) return;
+  const id = `${type}_${myUid}_${(postId || 'u').replace(/[^A-Za-z0-9]/g, '')}${type === 'comment' ? '_' + Date.now().toString(36) : ''}`;
+  setDoc(doc(db, 'users', to, 'inbox', id), { type, from: me().name, fromUid: myUid, postId: postId || null, text: text ? String(text).slice(0, 60) : null, at: Date.now() }).catch(() => {});
+}
 
 // ---------- posts ----------
-const mine = () => read('nk_posts', []);
-export const allPosts = () => [...mine(), ...sample()].sort((a, b) => b.at - a.at);
-export const userPosts = (uid) => allPosts().filter((p) => p.uid === uid);
+export const allPosts = () => C.posts;
+export const userPosts = (uid) => { if (uid !== 'me') loadUserPosts(uid); return C.posts.filter((p) => p.uid === uid); };
+const loadedUsers = new Set();
+async function loadUserPosts(uid) {
+  if (loadedUsers.has(uid)) return; loadedUsers.add(uid);
+  try { const s = await getDocs(query(collection(db, 'posts'), where('uid', '==', uid), limit(100))); const m = new Map(C.posts.map((p) => [p.id, p])); s.docs.map(fix).forEach((p) => m.set(p.id, p)); C.posts = [...m.values()].sort((a, b) => b.at - a.at); bump(); } catch (e) { loadedUsers.delete(uid); }
+}
 // Posting window (one post per draw):
 // - today's draw: until 2:00 PM (1 hour before the 3 PM draw)
 // - next draw: after today's full result is in and from 6:00 PM
@@ -101,8 +131,7 @@ export function postWindow() {
   if (m >= 18 * 60 && (done || noDraw)) return { open: true, day: tomorrow() };
   return { open: false, msg: m < 18 * 60 ? 'Posting for today\'s draw closed at 2:00 PM. Posts for the next draw open after the full result, from 6:00 PM.' : 'Posts for the next draw open as soon as today\'s full result is in.' };
 }
-export const postedToday = () => { const w = postWindow(); return w.open && mine().some((p) => p.day === w.day); };
-// edit / delete until 1:00 PM of the post's draw day
+export const postedToday = () => { const w = postWindow(); return w.open && C.posts.some((p) => p.uid === 'me' && p.day === w.day); };
 export const cutoffPassed = (p) => { const t = today(); if (p.day === t) return nowMin() >= CUTOFF_MIN; return parseDmy(p.day) < parseDmy(t); };
 export const canEdit = (p) => p.uid === 'me' && !p.edited && !cutoffPassed(p);
 export const canDelete = (p) => p.uid === 'me' && !cutoffPassed(p);
@@ -112,29 +141,71 @@ export function validSets(sets) {
   if (new Set(sets).size !== sets.length) return 'Remove repeated numbers.';
   return '';
 }
-export function createPost(sets) { const l = mine(); const id = `p${Date.now().toString(36)}`; sampleActivity(id); l.unshift({ id, uid: 'me', day: postWindow().day || today(), at: Date.now(), sets, edited: false, up: 0 }); write('nk_posts', l); bump(); }
-export function editPost(id, sets) { write('nk_posts', mine().map((p) => (p.id === id ? { ...p, sets, edited: true } : p))); bump(); }
-export function deletePost(id) { write('nk_posts', mine().filter((p) => p.id !== id)); bump(); }
+export function createPostWithText(sets, text) {
+  if (!ok()) { fail(); return; }
+  const id = `p${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+  const post = { uid: myUid, day: postWindow().day || today(), at: Date.now(), sets, text: text || '', edited: false, up: 0, cmt: 0, reports: 0 };
+  C.posts = [{ id, ...post, uid: 'me' }, ...C.posts]; bump();
+  setDoc(doc(db, 'posts', id), post).catch(fail);
+}
+export const createPost = (sets) => createPostWithText(sets, '');
+export function editPostWithText(id, sets, text) {
+  const p = C.posts.find((x) => x.id === id); if (p) { p.sets = sets; p.text = text || ''; p.edited = true; bump(); }
+  updateDoc(doc(db, 'posts', id), { sets, text: text || '', edited: true }).catch(fail);
+}
+export const editPost = (id, sets) => editPostWithText(id, sets, (C.posts.find((x) => x.id === id) || {}).text || '');
+export function deletePost(id) { C.posts = C.posts.filter((p) => p.id !== id); bump(); deleteDoc(doc(db, 'posts', id)).catch(fail); }
 
 // ---------- likes, saves, follows, blocks ----------
-export const liked = (id) => !!read('nk_likes', {})[id];
-export function toggleLike(id) { const l = read('nk_likes', {}); if (l[id]) delete l[id]; else l[id] = 1; write('nk_likes', l); bump(); }
-export const likeCount = (p) => (p.up || 0) + (liked(p.id) ? 1 : 0);
+export const liked = (id) => !!C.likes[id];
+export function toggleLike(id) {
+  if (!ok()) return;
+  const on = !C.likes[id]; const p = C.posts.find((x) => x.id === id);
+  if (on) C.likes[id] = 1; else delete C.likes[id];
+  if (p) p.up = Math.max(0, (p.up || 0) + (on ? 1 : -1));
+  bump();
+  const b = writeBatch(db); const lr = doc(db, 'users', myUid, 'likes', id);
+  if (on) b.set(lr, { at: Date.now() }); else b.delete(lr);
+  b.update(doc(db, 'posts', id), { up: increment(on ? 1 : -1) });
+  b.commit().catch(fail);
+  if (on && p) inbox(p.uid, 'like', id);
+}
+export const likeCount = (p) => p.up || 0;
 export const savedIds = () => read('nk_saved', []);
 export function toggleSave(id) { const l = savedIds(); const i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.unshift(id); write('nk_saved', l); bump(); }
-export const savedPosts = () => { const all = allPosts(); return savedIds().map((id) => all.find((p) => p.id === id)).filter(Boolean); };
-export const followingOf = () => read('nk_follow', []);
-export function toggleFollow(uid) { const l = followingOf(); const i = l.indexOf(uid); if (i >= 0) l.splice(i, 1); else l.push(uid); write('nk_follow', l); bump(); }
-export const followersOf = (uid) => (uid === 'me' ? 0 : userInfo(uid).followers + (followingOf().includes(uid) ? 1 : 0));
+export const savedPosts = () => savedIds().map((id) => C.posts.find((p) => p.id === id)).filter(Boolean);
+export const followingOf = () => Object.keys(C.following);
+export function toggleFollow(uid) {
+  if (!ok() || uid === 'me') return;
+  const on = !C.following[uid];
+  if (on) C.following[uid] = 1; else delete C.following[uid];
+  const u = C.users[uid]; if (u) u.followers = Math.max(0, (u.followers || 0) + (on ? 1 : -1));
+  bump();
+  const b = writeBatch(db); const fr = doc(db, 'users', myUid, 'following', uid);
+  if (on) b.set(fr, { at: Date.now() }); else b.delete(fr);
+  b.update(doc(db, 'users', uid), { followers: increment(on ? 1 : -1) });
+  b.commit().catch(fail);
+  if (on) inbox(uid, 'follow');
+}
+export const followersOf = (uid) => (uid === 'me' ? me().followers || 0 : (C.users[uid] || {}).followers || 0);
 export const blockedOf = () => read('nk_blocks', []);
 export function toggleBlock(uid) { const l = blockedOf(); const i = l.indexOf(uid); if (i >= 0) l.splice(i, 1); else l.push(uid); write('nk_blocks', l); bump(); return i < 0; }
 export function hidePost(id) { const l = read('nk_hide', []); if (!l.includes(id)) l.push(id); write('nk_hide', l); bump(); }
-export function reportPost(id, reason) { const l = read('nk_reports', []); if (!l.some((r) => r.id === id)) l.push({ id, reason, at: Date.now() }); write('nk_reports', l); hidePost(id); }
-export const visible = (list) => { const b = blockedOf(); const h = read('nk_hide', []); return list.filter((p) => p.uid === 'me' || (!b.includes(p.uid) && !h.includes(p.id))); };
+export function reportPost(id, reason) {
+  hidePost(id);
+  if (!ok()) return;
+  const b = writeBatch(db);
+  b.set(doc(db, 'posts', id, 'reports', myUid), { reason, at: Date.now() });
+  b.update(doc(db, 'posts', id), { reports: increment(1) });
+  b.commit().catch(() => {});
+}
+// posts reported by 3 players are hidden for everyone
+export const visible = (list) => { const b = blockedOf(); const h = read('nk_hide', []); return list.filter((p) => p.uid === 'me' || (!b.includes(p.uid) && !h.includes(p.id) && (p.reports || 0) < 3)); };
+export const shareCount = (p) => { if (ok() && p.uid !== 'me') inbox(p.uid, 'share', p.id); };
 
-// ---------- private saves ----------
+// ---------- private saves (this phone only) ----------
 export const myPicks = () => read('nk_picks', []);
-export function addPick(sets) { const l = myPicks(); l.unshift({ id: `k${Date.now().toString(36)}`, day: today(), sets }); write('nk_picks', l.slice(0, 100)); bump(); }
+export function addPick(sets) { const l = myPicks(); l.unshift({ id: `k${Date.now().toString(36)}`, day: postWindow().day || today(), sets }); write('nk_picks', l.slice(0, 100)); bump(); }
 export const myLucky = () => read('nk_lucky', []);
 
 // ---------- win checks (3 digits = last 3 of 1st prize; 4 digits = straight in any prize ₹5,000 to ₹100 or last 4 of top prizes) ----------
@@ -173,46 +244,101 @@ function winStats0(uid) {
 }
 
 // red dot: a player you follow posted after you last looked at the Following tab
-export const hasNewFollowing = () => { const f = followingOf(); if (!f.length) return false; const seen = read('nk_seen_follow', 0); return allPosts().some((p) => f.includes(p.uid) && p.at > seen && p.at <= Date.now()); };
+export const hasNewFollowing = () => { const f = followingOf(); if (!f.length) return false; const seen = read('nk_seen_follow', 0); return C.posts.some((p) => f.includes(p.uid) && p.at > seen && p.at <= Date.now()); };
 export const markFollowingSeen = () => { write('nk_seen_follow', Date.now()); };
 
-// ---------- comments (Q Spot v1.3 rules: safety filter, 30 a day, report hides at 3) ----------
-import { checkComment } from './textguard.js';
-const SAMPLE_CMT = ['Good luck all 👍', 'Nice pick', 'Same number I got', 'Hope this comes today', 'Superb'];
-export const commentsOf = (id) => {
-  const mineC = read('nk_comments', {})[id] || [];
-  let s = parseInt(String(id).replace(/\D/g, '').slice(-4) || '1', 10);
-  const n = s % 3; const base = Array.from({ length: n }, (_, i) => ({ id: `${id}_s${i}`, uid: PLAYERS[(s + i) % PLAYERS.length].uid, text: SAMPLE_CMT[(s + i) % SAMPLE_CMT.length], at: Date.now() - (i + 1) * 36e5, sample: true }));
-  return [...base, ...mineC].filter((c) => !(read('nk_cmt_hidden', []).includes(c.id)));
-};
-export const commentCount = (id) => commentsOf(id).length;
-export function addComment(id, text) {
-  const e = checkComment(text); if (e) return { error: e };
-  const today = new Date().toDateString(); const cnt = read('nk_cmt_day', {}); if ((cnt[today] || 0) >= 30) return { error: 'You can comment 30 times a day.' };
-  const all = read('nk_comments', {}); const l = all[id] || []; l.push({ id: `c${Date.now().toString(36)}`, uid: 'me', text: text.trim(), at: Date.now() }); all[id] = l; write('nk_comments', all);
-  write('nk_cmt_day', { [today]: (cnt[today] || 0) + 1 }); bump(); return {};
+// ---------- comments (safety filter, 30 a day, 3 reports hide) ----------
+const watchingC = {};
+function watchComments(id) {
+  if (watchingC[id]) return;
+  watchingC[id] = onSnapshot(query(collection(db, 'posts', id, 'comments'), orderBy('at', 'asc'), limit(200)), (s) => {
+    C.comments[id] = s.docs.map(fix); bump(); fetchUsers(C.comments[id].map((c) => c.uid).filter((u) => u !== 'me'));
+  }, () => {});
 }
-export function deleteComment(postId, cid) { const all = read('nk_comments', {}); all[postId] = (all[postId] || []).filter((c) => c.id !== cid); write('nk_comments', all); bump(); }
-export function hideComment(cid) { const l = read('nk_cmt_hidden', []); l.push(cid); write('nk_cmt_hidden', l); bump(); }
+export const commentsOf = (id) => { watchComments(id); const h = read('nk_cmt_hidden', []); return (C.comments[id] || []).filter((c) => !h.includes(c.id) && (c.reports || 0) < 3); };
+export const commentCount = (id) => { const p = C.posts.find((x) => x.id === id); return C.comments[id] ? commentsOf(id).length : (p && p.cmt) || 0; };
+export function addComment(id, text) {
+  if (!ok()) return { error: 'Please sign in to comment.' };
+  const e = checkComment(text); if (e) return { error: e };
+  const d = new Date().toDateString(); const cnt = read('nk_cmt_day', {}); if ((cnt[d] || 0) >= 30) return { error: 'You can comment 30 times a day.' };
+  const cid = `c${Date.now().toString(36)}`;
+  const c = { uid: myUid, text: text.trim(), at: Date.now(), reports: 0 };
+  C.comments[id] = [...(C.comments[id] || []), { id: cid, ...c, uid: 'me' }];
+  const b = writeBatch(db); b.set(doc(db, 'posts', id, 'comments', cid), c); b.update(doc(db, 'posts', id), { cmt: increment(1) }); b.commit().catch(fail);
+  write('nk_cmt_day', { [d]: (cnt[d] || 0) + 1 }); bump();
+  const p = C.posts.find((x) => x.id === id); if (p) inbox(p.uid, 'comment', id, text.trim());
+  return {};
+}
+export function deleteComment(postId, cid) {
+  C.comments[postId] = (C.comments[postId] || []).filter((c) => c.id !== cid); bump();
+  const b = writeBatch(db); b.delete(doc(db, 'posts', postId, 'comments', cid)); b.update(doc(db, 'posts', postId), { cmt: increment(-1) }); b.commit().catch(fail);
+}
+export function hideComment(cid, postId) {
+  const l = read('nk_cmt_hidden', []); l.push(cid); write('nk_cmt_hidden', l); bump();
+  if (ok() && postId) updateDoc(doc(db, 'posts', postId, 'comments', cid), { reports: increment(1) }).catch(() => {});
+}
 export { checkComment };
 
-// ---------- groups (sample public groups until online) ----------
+// ---------- groups (public groups; members kept online) ----------
 export const GROUPS = [
-  { id: 'g1', name: 'Malabar Winners', about: 'Daily 3 digit and 4 digit picks', members: 214 },
-  { id: 'g2', name: 'Last 3 Digit Club', about: 'Only 1st prize last 3 digits', members: 128 },
-  { id: 'g3', name: 'Kozhikode Friends', about: 'Friends sharing numbers', members: 61 },
+  { id: 'g1', name: 'Malabar Winners', about: 'Daily 3 digit and 4 digit picks' },
+  { id: 'g2', name: 'Last 3 Digit Club', about: 'Only 1st prize last 3 digits' },
+  { id: 'g3', name: '4 Digit Masters', about: 'Picks for the ₹5,000 to ₹100 prizes' },
 ];
-export const joinedGroups = () => read('nk_groups', []);
-export function toggleGroup(id) { const l = joinedGroups(); const i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); write('nk_groups', l); bump(); }
-export const groupPosts = (gid) => { const i = GROUPS.findIndex((g) => g.id === gid); return allPosts().filter((p, k) => p.uid !== 'me' && (k + i) % 3 === 0).slice(0, 20); };
+const watchingG = {};
+function watchGroup(gid) {
+  if (watchingG[gid]) return;
+  watchingG[gid] = onSnapshot(collection(db, 'groups', gid, 'members'), (s) => { C.members[gid] = s.docs.map((d) => toMe(d.id)); bump(); s.docs.forEach((d) => loadUserPosts(d.id)); }, () => {});
+}
+export const groupMembers = (gid) => { watchGroup(gid); return C.members[gid] || []; };
+export const joinedGroups = () => GROUPS.filter((g) => groupMembers(g.id).includes('me')).map((g) => g.id);
+export function toggleGroup(gid) {
+  if (!ok()) return;
+  const on = !groupMembers(gid).includes('me');
+  C.members[gid] = on ? [...(C.members[gid] || []), 'me'] : (C.members[gid] || []).filter((u) => u !== 'me'); bump();
+  const r = doc(db, 'groups', gid, 'members', myUid);
+  (on ? setDoc(r, { at: Date.now() }) : deleteDoc(r)).catch(fail);
+}
+export const groupPosts = (gid) => { const m = groupMembers(gid); return C.posts.filter((p) => m.includes(p.uid)).slice(0, 40); };
 
 // ---------- leaders (weekly / monthly / all time, by wins) ----------
 export const BOARD = { week: { label: 'This week', days: 7 }, month: { label: 'This month', days: 30 }, all: { label: 'All time', days: 0 } };
 export function leaders(period) {
   const cfg = BOARD[period] || BOARD.week; const from = cfg.days ? Date.now() - cfg.days * 864e5 : 0;
   const by = {};
-  allPosts().forEach((p) => { if (p.at < from) return; const e = evalPost(p); if (!e.resolved) return; const s = by[p.uid] || (by[p.uid] = { uid: p.uid, resolved: 0, won: 0 }); s.resolved += 1; if (e.won) s.won += 1; });
+  C.posts.forEach((p) => { if (p.at < from) return; const e = evalPost(p); if (!e.resolved) return; const s = by[p.uid] || (by[p.uid] = { uid: p.uid, resolved: 0, won: 0 }); s.resolved += 1; if (e.won) s.won += 1; });
   return Object.values(by).filter((s) => s.won > 0).sort((a, b) => b.won - a.won || a.resolved - b.resolved).slice(0, 10);
 }
-export function createPostWithText(sets, text) { const l = mine(); const id = `p${Date.now().toString(36)}`; sampleActivity(id); l.unshift({ id, uid: 'me', day: postWindow().day || today(), at: Date.now(), sets, text: text || '', edited: false, up: 0 }); write('nk_posts', l); bump(); }
-export function editPostWithText(id, sets, text) { write('nk_posts', mine().map((p) => (p.id === id ? { ...p, sets, text: text || '', edited: true } : p))); bump(); }
+
+// ---------- delete my data / account ----------
+export async function deleteMyPosts() {
+  if (!ok()) return;
+  try { const s = await getDocs(query(collection(db, 'posts'), where('uid', '==', myUid))); await Promise.all(s.docs.map((d) => deleteDoc(d.ref))); } catch (e) { fail(); }
+  C.posts = C.posts.filter((p) => p.uid !== 'me'); bump();
+}
+export async function deleteAccountCloud() {
+  if (!ok()) return;
+  const uid = myUid;
+  await deleteMyPosts();
+  try {
+    for (const sub of ['likes', 'following', 'inbox']) { const s = await getDocs(collection(db, 'users', uid, sub)); await Promise.all(s.docs.map((d) => deleteDoc(d.ref))); }
+    await Promise.all(GROUPS.map((g) => deleteDoc(doc(db, 'groups', g.id, 'members', uid)).catch(() => {})));
+    await deleteDoc(doc(db, 'users', uid));
+    if (auth.currentUser) await auth.currentUser.delete().catch(() => {});
+  } catch (e) { fail(); }
+}
+
+// ---------- Voting Numbers: polls/{date} holds counters c{place}_{digit} and n; votes/{uid} = one vote per player ----------
+const watchedP = {};
+export function pollOf(date) {
+  if (!watchedP[date]) watchedP[date] = onSnapshot(doc(db, 'polls', date), (s) => { C['poll_' + date] = s.exists() ? s.data() : {}; bump(); }, () => {});
+  return C['poll_' + date] || null;
+}
+export async function castVote(date, digits) {
+  if (!ok()) return { error: 'Please sign in to vote.' };
+  const b = writeBatch(db);
+  b.set(doc(db, 'polls', date, 'votes', myUid), { d: digits.join(''), at: Date.now() });
+  const inc = { n: increment(1) }; digits.forEach((d, i) => { inc[`c${i}_${d}`] = increment(1); });
+  b.set(doc(db, 'polls', date), inc, { merge: true });
+  try { await b.commit(); return {}; } catch (e) { return { error: 'You have already voted today.' }; }
+}

@@ -1,5 +1,8 @@
 import { useEffect } from 'preact/hooks';
 import { APP, ls, go, toast } from '../ui.jsx';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth as fbAuth, webSignIn, webSignOut } from '../firebase.js';
+import { startUser, stopUser } from '../social/store.js';
 
 // Logo built from parts so each part can animate: white box with M, yellow MALABAR strip
 export function MLogo({ size = 150, anim }) {
@@ -26,13 +29,38 @@ export function Splash({ onDone, hide }) {
 
 // account: { mode: 'guest' | 'google', name, email }
 export const auth = () => ls.get('nk_auth', null);
-export const isMember = () => { const a = auth(); return !!(a && a.mode === 'google'); };
-export const signOut = () => { ls.set('nk_auth', null); window.dispatchEvent(new Event('nk-auth')); };
-export function signInGoogle() {
-  // Google sign-in goes live once the app's Firebase project is connected; until then this is a test account on this phone
-  ls.set('nk_auth', { mode: 'google', name: 'Malabar Player', email: '', test: true });
-  window.dispatchEvent(new Event('nk-auth'));
-  toast('Signed in (test account until Firebase is connected)');
+export const isMember = () => { const a = auth(); return !!(a && a.mode === 'google' && (a.uid || !native())); };
+export const signOut = () => { ls.set('nk_auth', { mode: 'guest' }); stopUser(); webSignOut(); import('@capacitor-firebase/authentication').then((m) => m.FirebaseAuthentication.signOut()).catch(() => {}); window.dispatchEvent(new Event('nk-auth')); };
+const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+// Real Google sign-in (Firebase project malabar-results). The phone's Google account sheet gives a token; the web SDK
+// signs in with it so Firestore knows who is posting.
+let busy = false;
+export async function signInGoogle() {
+  if (busy) return; busy = true;
+  try {
+    if (!native()) { toast('Google sign-in works in the Android app'); return; }
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    const res = await FirebaseAuthentication.signInWithGoogle();
+    const u = res && res.user; const c = (res && res.credential) || {};
+    if (!u || !u.email) { toast('Google sign-in did not return an email. Please try again.'); return; }
+    if (!c.idToken && !c.accessToken) { toast('Google sign-in did not return a token. Please try again.'); return; }
+    const fb = await webSignIn(c.idToken, c.accessToken);
+    ls.set('nk_auth', { mode: 'google', uid: fb.uid, name: u.displayName || 'Malabar Player', email: u.email });
+    await startUser(fb.uid, { name: u.displayName });
+    window.dispatchEvent(new Event('nk-auth'));
+    toast('Signed in');
+  } catch (e) {
+    const m = String((e && e.message) || e || '');
+    toast(/cancel/i.test(m) ? 'Sign-in was cancelled.' : 'Google sign-in failed. Check your internet and try again.');
+  } finally { busy = false; }
+}
+// on app start: the web SDK remembers the sign-in; reconnect my live data
+export function resumeSession() {
+  onAuthStateChanged(fbAuth, (user) => {
+    const a = auth();
+    if (user && a && a.mode === 'google') startUser(user.uid, { name: a.name });
+    else if (!user && a && a.mode === 'google' && native()) { ls.set('nk_auth', { mode: 'guest' }); window.dispatchEvent(new Event('nk-auth')); }
+  });
 }
 export const asGuest = () => { ls.set('nk_auth', { mode: 'guest' }); window.dispatchEvent(new Event('nk-auth')); };
 

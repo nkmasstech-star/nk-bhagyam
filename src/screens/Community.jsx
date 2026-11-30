@@ -10,7 +10,7 @@ import { history } from '../data/hist.js';
 export const drawOf = (date) => drawOn(date, history()); // also works for the next draw
 import { Avatar } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
-import { me, allPosts, visible, postedToday, postWindow, canEdit, canDelete, createPost, editPost, deletePost, addPick, validSets, MAX_SETS, liked, toggleLike, likeCount, savedIds, toggleSave, followingOf, toggleFollow, blockedOf, toggleBlock, hidePost, reportPost, REPORT_REASONS, winStats, evalPost, userInfo, hasNewFollowing, markFollowingSeen, commentsOf, commentCount, addComment, deleteComment, hideComment, checkComment, GROUPS, joinedGroups, toggleGroup, groupPosts, leaders, BOARD, createPostWithText, editPostWithText } from '../social/store.js';
+import { me, allPosts, visible, groupMembers, shareCount, postedToday, postWindow, canEdit, canDelete, createPost, editPost, deletePost, addPick, validSets, MAX_SETS, liked, toggleLike, likeCount, savedIds, toggleSave, followingOf, toggleFollow, blockedOf, toggleBlock, hidePost, reportPost, REPORT_REASONS, winStats, evalPost, userInfo, hasNewFollowing, markFollowingSeen, commentsOf, commentCount, addComment, deleteComment, hideComment, checkComment, GROUPS, joinedGroups, toggleGroup, groupPosts, leaders, BOARD, createPostWithText, editPostWithText } from '../social/store.js';
 
 export const useSocial = () => { const [, s] = useState(0); useEffect(() => { const f = () => s((n) => n + 1); addEventListener('nk-social', f); return () => removeEventListener('nk-social', f); }, []); };
 
@@ -49,7 +49,7 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow, openComments }) {
   const lk = liked(p.id); const sv = savedIds().includes(p.id); const fl = followingOf().includes(p.uid);
   const ev = evalPost(p); const st = winStats(p.uid);
   const [menu, setMenu] = useState(null); const [rep, setRep] = useState(false); const [pop, setPop] = useState(0); const [cmt, setCmt] = useState(!!openComments);
-  const share = async () => { const text = `${u.name}: ${p.sets.join(' ')} (${drawOf(p.day).name} ${drawOf(p.day).code} · ${fmtShort(p.day)})\nvia Malabar Results`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { /* cancelled */ } };
+  const share = async () => { const text = `${u.name}: ${p.sets.join(' ')} (${drawOf(p.day).name} ${drawOf(p.day).code} · ${fmtShort(p.day)})\nvia Malabar Results`; shareCount(p); try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { /* cancelled */ } };
   const hitSet = new Set(ev.hits.map((h) => h.set));
   return (
     <div class="qpost">
@@ -99,7 +99,7 @@ function Comments({ p, onClose }) {
     <Sheet title={`Comments · ${list.length}`} onClose={onClose}>
       {list.length ? list.map((c) => { const u = userInfo(c.uid); return (
         <div key={c.id} class="qcmt"><Avatar id={u.avatar} uid={c.uid} size={32} /><div><b>{u.name}</b><span>{c.text}</span></div>
-          {c.uid === 'me' ? <button class="ib" aria-label="Delete" onClick={() => deleteComment(p.id, c.id)}>×</button> : <button class="ib" aria-label="Report" onClick={() => { hideComment(c.id); toast('Comment reported'); }}>⋯</button>}
+          {c.uid === 'me' ? <button class="ib" aria-label="Delete" onClick={() => deleteComment(p.id, c.id)}>×</button> : <button class="ib" aria-label="Report" onClick={() => { hideComment(c.id, p.id); toast('Comment reported'); }}>⋯</button>}
         </div>); }) : <div class="empty">No comments yet.</div>}
       <div class="qcmt-in"><input class={hasBadWord(v) ? 'qinput bad' : 'qinput'} maxLength={200} placeholder="Write a comment" value={v} onInput={(e) => { setV(e.currentTarget.value); setErr(''); }} /><button class="qbtn" style="width:auto;padding:0 16px" disabled={!v.trim() || hasBadWord(v)} onClick={send}>Send</button></div>
       {err && <div class="qerr" style="margin-top:8px">{err}</div>}
@@ -146,12 +146,12 @@ function GroupsTab() {
   if (open) { const g = GROUPS.find((x) => x.id === open); return (
     <div>
       <button class="qchip sm" style="margin-bottom:10px" onClick={() => setOpen(null)}>‹ All groups</button>
-      <div class="qpanel"><b style="font-family:Poppins;font-size:17px">👥 {g.name}</b><div class="meta">{g.about} · {g.members + (j.includes(g.id) ? 1 : 0)} members</div><button class={j.includes(g.id) ? 'qbtn ghost' : 'qbtn'} style="margin-top:10px;height:42px" onClick={() => toggleGroup(g.id)}>{j.includes(g.id) ? 'Joined ✓' : 'Join group'}</button></div>
+      <div class="qpanel"><b style="font-family:Poppins;font-size:17px">👥 {g.name}</b><div class="meta">{g.about} · {groupMembers(g.id).length} members</div><button class={j.includes(g.id) ? 'qbtn ghost' : 'qbtn'} style="margin-top:10px;height:42px" onClick={() => toggleGroup(g.id)}>{j.includes(g.id) ? 'Joined ✓' : 'Join group'}</button></div>
       {groupPosts(g.id).map((p) => <PostCard key={p.id} p={p} />)}
     </div>); }
   return (
     <div>
-      {GROUPS.map((g) => <button key={g.id} class="qgrp" onClick={() => setOpen(g.id)}><span class="gi">👥</span><div><b>{g.name}</b><small>{g.about} · {g.members + (j.includes(g.id) ? 1 : 0)} members</small></div>{j.includes(g.id) ? <i class="pillj">Joined</i> : <i>›</i>}</button>)}
+      {GROUPS.map((g) => <button key={g.id} class="qgrp" onClick={() => setOpen(g.id)}><span class="gi">👥</span><div><b>{g.name}</b><small>{g.about} · {groupMembers(g.id).length} members</small></div>{j.includes(g.id) ? <i class="pillj">Joined</i> : <i>›</i>}</button>)}
       <div class="meta ctr" style="font-size:12px;margin:8px 0">Creating your own group comes with the online community.</div>
     </div>
   );

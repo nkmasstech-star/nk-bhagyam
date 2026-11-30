@@ -1,0 +1,27 @@
+{
+  "project_info": {
+    "project_number": "946784364439",
+    "project_id": "malabar-results",
+    "storage_bucket": "malabar-results.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:946784364439:android:7089de7b79cf938f9d46d2",
+        "android_client_info": { "package_name": "com.malabar.results" }
+      },
+      "oauth_client": [
+        { "client_id": "946784364439-2prpq52rhn4e0f8mg6b9e3l54ql8ctoo.apps.googleusercontent.com", "client_type": 3 }
+      ],
+      "api_key": [ { "current_key": "AIzaSyC7jbvJancYbKhfPpJAY5oKmL29tTZ2LsY" } ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            { "client_id": "946784364439-2prpq52rhn4e0f8mg6b9e3l54ql8ctoo.apps.googleusercontent.com", "client_type": 3 }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,3 +1,4 @@
+import { getText, getJsonUrl } from './http.js';
 // Live Kerala results.
 // Main source: keralalotteriesresults.in (live Blogger post, typed in during the draw).
 // Backup: keralalotteryresultstoday.in (used only when the main source fails).
@@ -15,9 +16,7 @@ const store = {
 };
 
 async function getHtml(url) {
-  const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.text();
+  return getText(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now());
 }
 const docOf = (html) => new DOMParser().parseFromString(html, 'text/html');
 const clean = (s) => s.replace(/ /g, ' ').replace(/\s+/g, ' ');
@@ -44,7 +43,7 @@ export function parseDrawList(html) {
 const RAW = 'https://raw.githubusercontent.com/nkmasstech-star/nk-bhagyam/main/data/';
 const iso = (dmy) => dmy.split('-').reverse().join('');
 const byNewest = (a, b) => (iso(a.date) < iso(b.date) ? 1 : -1);
-const getJson = async (f) => (await fetch(RAW + f + '?t=' + Date.now(), { cache: 'no-store' })).json();
+const getJson = (f) => getJsonUrl(RAW + f + '?t=' + Date.now());
 const saveHist = (list) => list.forEach((r) => {
   const k = 'nk_res_' + r.date; const c = store.get(k);
   if (!(c && c.verified && c.first && !c.hist)) store.set(k, { ...r, source: 'main', complete: true, verified: true, sites: 1, hist: 1 });

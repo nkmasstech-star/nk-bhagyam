@@ -19,7 +19,8 @@ import { Spend } from './screens/Spend.jsx';
 import { loadResult } from './data/results.js';
 import { hasNewFollowing } from './social/store.js';
 import { dmy, istNow, istMinutes } from './data/games.js';
-import { Splash, NeedLogin, auth, isMember, asGuest } from './screens/Login.jsx';
+import { Splash, NeedLogin, auth, isMember, asGuest, resumeSession } from './screens/Login.jsx';
+import { startPosts } from './social/store.js';
 import { History3, History3Day, History4, History4Day } from './screens/History.jsx';
 import { Lucky } from './screens/Lucky.jsx';
 import { Poll } from './screens/Poll.jsx';
@@ -58,7 +59,7 @@ export function App() {
     idle(() => { const n = istNow(); const pm = new Date(n.getFullYear(), n.getMonth() - 1, 1); ensureMonth(`${pm.getFullYear()}-${String(pm.getMonth() + 1).padStart(2, '0')}`); });
     idle(() => { try { const td = predDay(); predForCached(td); powerNK(td.slice(6, 10) + '-' + td.slice(3, 5)); } catch (e) { /* ignore */ } });
   });
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { refresh(); resumeSession(); startPosts(); }, []);
   // an older month was fetched from GitHub for a page: add its draws
   useEffect(() => { const f = () => { const list = allDraws(); setHistory(list); setData((d) => ({ ...d, draws: list, ready: true })); }; addEventListener('nk-hist', f); return () => removeEventListener('nk-hist', f); }, []);
   // 12:00 AM: the new day's draw card and its predictions appear straight away (checked every 20 s),

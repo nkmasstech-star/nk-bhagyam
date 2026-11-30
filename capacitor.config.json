@@ -4,8 +4,20 @@
   "webDir": "dist",
   "backgroundColor": "#2479C8",
   "plugins": {
-    "CapacitorHttp": { "enabled": true },
-    "SplashScreen": { "launchShowDuration": 4000, "launchAutoHide": false, "launchFadeOutDuration": 0, "backgroundColor": "#2479C8" },
-    "StatusBar": { "style": "DARK", "backgroundColor": "#F3F5FA" }
+    "SplashScreen": {
+      "launchShowDuration": 4000,
+      "launchAutoHide": false,
+      "launchFadeOutDuration": 0,
+      "backgroundColor": "#2479C8"
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#F3F5FA"
+    },
+    "FirebaseAuthentication": {
+      "providers": [
+        "google.com"
+      ]
+    }
   }
 }

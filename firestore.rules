@@ -1,0 +1,60 @@
+rules_version = '2';
+// Malabar Results — Community, profiles and Voting. Anyone may read; only signed-in players write, and only their own things.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function step(f) { return request.resource.data[f] - resource.data[f] == 1 || request.resource.data[f] - resource.data[f] == -1; }
+    function okText(t) { return t is string && t.size() <= 200; }
+
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isMe(uid) && request.resource.data.followers == 0;
+      allow update: if (isMe(uid) && only(['name', 'avatar', 'nameEdits', 'avatarEdits', 'photo'])
+                        && request.resource.data.get('nameEdits', 0) <= 3 && request.resource.data.get('avatarEdits', 0) <= 3
+                        && request.resource.data.get('photo', '').size() < 150000)
+                    || (signedIn() && only(['followers']) && step('followers'))
+                    || (signedIn() && !isMe(uid) && only(['photoReports']) && step('photoReports'));
+      allow delete: if isMe(uid);
+      match /likes/{pid} { allow read, write: if isMe(uid); }
+      match /following/{t} { allow read: if true; allow write: if isMe(uid); }
+      match /inbox/{id} {
+        allow read, update, delete: if isMe(uid);
+        allow create: if signedIn() && request.resource.data.fromUid == request.auth.uid && id.split('_')[1] == request.auth.uid;
+      }
+    }
+
+    match /posts/{pid} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.up == 0 && request.resource.data.cmt == 0 && request.resource.data.reports == 0
+                    && request.resource.data.sets is list && request.resource.data.sets.size() >= 1 && request.resource.data.sets.size() <= 4
+                    && okText(request.resource.data.get('text', ''));
+      allow update: if (signedIn() && resource.data.uid == request.auth.uid && only(['sets', 'text', 'edited'])
+                        && request.resource.data.sets.size() <= 4 && okText(request.resource.data.get('text', '')))
+                    || (signedIn() && only(['up']) && step('up'))
+                    || (signedIn() && only(['cmt']) && step('cmt'))
+                    || (signedIn() && only(['reports']) && step('reports'));
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      match /comments/{cid} {
+        allow read: if true;
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && okText(request.resource.data.text) && request.resource.data.reports == 0;
+        allow update: if signedIn() && only(['reports']) && step('reports');
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      }
+      match /reports/{uid} { allow create: if isMe(uid); }
+    }
+
+    match /groups/{gid}/members/{uid} { allow read: if true; allow write: if isMe(uid); }
+
+    match /polls/{date} {
+      allow read: if true;
+      // counters change only together with a new vote of this player (one vote per day)
+      allow write: if signedIn()
+                   && existsAfter(/databases/$(database)/documents/polls/$(date)/votes/$(request.auth.uid))
+                   && !exists(/databases/$(database)/documents/polls/$(date)/votes/$(request.auth.uid));
+      match /votes/{uid} { allow read: if isMe(uid); allow create: if isMe(uid); }
+    }
+  }
+}

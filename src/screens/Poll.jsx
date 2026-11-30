@@ -1,23 +1,19 @@
 import { requestRewarded, NativeAd } from '../ads.jsx';
 import { useState } from 'preact/hooks';
 import { BackBar, Hero, ls, toast, Disclaimer } from '../ui.jsx';
-import { fmtLong, istNow, dmy, parseDmy } from '../data/games.js';
+import { fmtLong, istNow, dmy } from '../data/games.js';
+import { pollOf, castVote } from '../social/store.js';
+import { useSocial } from './Community.jsx';
+import { isMember, signInGoogle } from './Login.jsx';
 
 // Voting Numbers (nk-vote-poll idea): pick one digit for A, B, C · 1 vote a day · open from 12:00 AM to 2:00 PM IST
 // (closes one hour before the result). Others' full results are shown after watching an ad.
-// Vote totals are sample numbers until the poll is connected online (Firebase); your own vote is added on top.
+// Vote totals are live for everyone (Firebase polls/{date}); signing in is needed to vote.
 const L = ['A', 'B', 'C'];
 const CLOSE = 14 * 60;
-function baseCounts(date) {
-  let s = parseDmy(date).getTime() / 864e5 % 233280;
-  const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-  return [0, 1, 2].map(() => Array.from({ length: 10 }, () => 3 + Math.floor(r() * 40)));
-}
-function tally(date, mine) {
-  const c = baseCounts(date);
-  if (mine) mine.forEach((d, i) => { c[i][d] += 1; });
-  const total = c[0].reduce((a, b) => a + b, 0);
-  return { total, cols: c.map((row) => { const t = row.reduce((a, b) => a + b, 0); return row.map((x, d) => ({ d, p: Math.round((x / t) * 1000) / 10 })).sort((a, b) => b.p - a.p); }) };
+function tally(p) {
+  const total = (p && p.n) || 0;
+  return { total, cols: [0, 1, 2].map((i) => Array.from({ length: 10 }, (_, d) => ({ d, x: (p && p['c' + i + '_' + d]) || 0 })).map((r) => ({ d: r.d, p: total ? Math.round((r.x / total) * 1000) / 10 : 0 })).sort((a, b) => b.p - a.p || a.d - b.d)) };
 }
 
 function Picker({ vals, setVals }) {
@@ -30,10 +26,10 @@ function Picker({ vals, setVals }) {
   );
 }
 function Full({ date, mine }) {
-  const r = tally(date, mine);
+  const r = tally(pollOf(date));
   return (
     <div>
-      <div class="meta" style="margin:0 2px 10px">{r.total} players voted · sample votes until online voting is live</div>
+      <div class="meta" style="margin:0 2px 10px">{r.total} player{r.total === 1 ? '' : 's'} voted today</div>
       <div class="abc3" style="padding:0">{r.cols.map((col, i) => (
         <div key={i} class="abcol"><div class="abh">{L[i]}</div>
           {col.slice(0, 5).map((x, k) => <div key={x.d} class={'abr' + (k < 2 ? ' top' : '') + (mine && mine[i] === x.d ? ' me' : '')}><b>{x.d}</b><small>{x.p.toFixed(0)}%</small></div>)}
@@ -45,6 +41,7 @@ function Full({ date, mine }) {
 }
 
 export function Poll({ draws }) {
+  useSocial();
   const now = istNow(); const today = dmy(now); const mins = now.getHours() * 60 + now.getMinutes();
   const d = draws.find((x) => x.date === today) || draws[0];
   const open = mins < CLOSE;
@@ -53,7 +50,13 @@ export function Poll({ draws }) {
   const [showMine, setShowMine] = useState(!!mine);
   const [full, setFull] = useState(ls.get('nk_vote_ad_' + today, false));
   const ready = vals.every((v) => v != null);
-  const vote = () => { if (!ready || mine || !open) return; ls.set('nk_vote_' + today, vals); setMine(vals); setShowMine(true); toast('Your vote is saved'); };
+  const vote = async () => {
+    if (!ready || mine || !open) return;
+    if (!isMember()) { signInGoogle(); return; }
+    const r = await castVote(today, vals);
+    if (r.error) { toast(r.error); return; }
+    ls.set('nk_vote_' + today, vals); setMine(vals); setShowMine(true); toast('Your vote is saved');
+  };
   const watchAd = () => requestRewarded(() => { toast('Full results unlocked'); ls.set('nk_vote_ad_' + today, true); setFull(true); });
   return (
     <div>
