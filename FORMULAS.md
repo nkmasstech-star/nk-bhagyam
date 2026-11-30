@@ -1,0 +1,52 @@
+# Malabar Results – NK prediction formulas (Nehru's rules)
+
+All predictions are made automatically from past 1st prizes. Code: `src/data/predictions.js`.
+
+## Monthly Analysis
+- Take the last 30 draws' 1st prize **last 4 digits**.
+- Count each digit 0–9.
+- Sort by count: **Top 4**, **Mid 3**, **Low 3**.
+- Updates after every verified result.
+
+## Board Numbers (ABC board)
+1. Seven digits = Monthly Analysis **Top 4 + Mid 3**.
+2. For column **A**: take the A digit (1st of the last 3) from the 1st prize of the **last 3 draws**, and remove those digits from the seven.
+3. Pick **3 digits at random** from what remains (top to bottom in column A).
+4. Do the same for **B** and **C** using their own positions.
+
+## 3 Digit Numbers
+- 3 sets. Each set takes one digit from A, one from B and one from C.
+- A column digit is never used twice, so every set is a different order.
+- Example: board A 4 6 5, B 3 0 7, C 0 9 6 gives 406 · 639 · 570.
+
+## BC Numbers
+- The last 2 digits of the 3 sets of 3 Digit Numbers.
+
+## 4 Digit Numbers
+- The same 3 sets in the same order.
+- Each set gets one of its own 3 digits, chosen at random, added in front (406 → 6406).
+
+## All Board & Box
+- **All Board**: the 2 digits that repeat most among the 9 board digits. Ties are broken at random.
+- **Box**: the most repeated digits as 3 digits. If only 2 repeat, the third is a random board digit. The order is kept.
+
+## Power Numbers (last 3 digits)
+1. On the 1st of every month, take the previous calendar month's 1st prize last 4 digits.
+2. From those, take **Top 4 + Mid 3** (7 digits).
+3. Make **30 random 3-digit numbers** from those 7 digits. Repeats are allowed.
+4. Show them sorted. They stay the same all month.
+
+## Win checks (Winnings card shows only the hits)
+- **Board (chart)**: a column wins if it contains the result digit for that position, in any row. The chart counts as a win only when at least 2 columns win.
+- **All Board**: either digit appears anywhere in the last 3.
+- **Box**: 2 or more of the last 3 digits are in the box.
+- **3 Digit**: an exact last-3 match, or a last-2 match.
+- **BC**: the last 2 digits match.
+- **4 Digit**: a straight match with the last 4 digits only.
+- **Power**: the last 3 digits are among that month's 30 numbers.
+
+## 4D page (₹5,000 and below prizes)
+- **Top 6 digits** come from the last 30 draws' ₹5,000 and ₹2,000 prize numbers. If a draw has no ₹2,000 prize, its ₹1,000 numbers are used.
+- **4 Digit Predictions**: 12 numbers. Each of the positions A, B, C, D is one of the top 6 digits, mixed.
+- **4D Lucky boxes**: 12 boxes, made of the top 6 digits plus 6 more chosen at random from those same digits.
+- **NK Lucky boxes**: the top 7 digits from the last 30 draws' 1st prize last 4 digits, plus 5 more chosen at random from those 7.
