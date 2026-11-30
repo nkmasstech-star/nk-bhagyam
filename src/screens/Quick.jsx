@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { toast, useBackClose } from '../ui.jsx';
 import { inr, fmtLong, parseDmy } from '../data/games.js';
-import { loadResult } from '../data/results.js';
+import { loadResult, finalRes } from '../data/results.js';
 import { parseTicket, checkFull, checkLast4, readScan } from '../data/ticket.js';
 
 export const IconScan = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M4 12h16" /></svg>;
@@ -112,7 +112,8 @@ export function QuickScan({ draws, onClose }) {
     setBusy(true);
     const res = await resultFor(draw).catch(() => null);
     setBusy(false);
-    if (!res || !res.complete) { setO({ wait: `${draw.name} ${draw.code} · result comes at 3:00 PM. Check again after the draw.` }); return; }
+    if (!res || !res.first) { setO({ wait: `${draw.name} ${draw.code} · result comes at 3:00 PM. Check again after the draw.` }); return; }
+    if (!finalRes(res, draw.date)) { setO({ wait: `${draw.name} ${draw.code} · the result is still coming in or being verified. We check tickets only with the final verified result. Try again in a few minutes.` }); return; }
     setO({ hits: checkFull(res, t.text), draw, title: `Ticket ${t.text}` });
   };
   const scan = async () => {

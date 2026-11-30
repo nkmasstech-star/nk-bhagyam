@@ -637,3 +637,33 @@ html,body{overflow-x:clip;max-width:100%}
 .pillj{font-size:11.5px;font-weight:800;color:#fff;background:var(--red2);padding:3px 9px;border-radius:999px}
 .qlead .rk{width:26px;text-align:center;font-weight:800;font-size:16px}
 .qtabs{gap:2px}.qtab{padding:8px 10px;font-size:13px}
+
+/* ---- verified result badge, post check notes ---- */
+.vbadge{margin:10px 16px 0;padding:9px 12px;border-radius:12px;background:var(--soft);border:1px dashed var(--line);font-size:12.5px;font-weight:600;color:var(--mute);text-align:center}
+.vbadge.ok{background:#E7F7EC;border:1px solid #9CD8AE;color:#1E7A3A}
+[data-mode="dark"] .vbadge.ok{background:rgba(46,160,80,.16);border-color:rgba(120,210,150,.4);color:#8FE0A8}
+.qres small.vchk{display:block;font-size:10.5px;font-weight:600;opacity:.75;margin-top:2px}
+.qres.wait{background:var(--soft);color:var(--mute);font-weight:600}
+.qname-row{display:inline-flex;align-items:center;gap:2px;max-width:100%}
+
+/* ---- Q Spot compact profile card ---- */
+.pfc{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;box-shadow:var(--shadow)}
+.pfc-av{flex:none;padding:0;line-height:0}
+.pfc-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.pfc-name{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:4px 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-family:Poppins;font-weight:700;font-size:16px}
+.pfc-name>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfc-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.pfc-stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pfc-stats>div,.pfc-stats>button{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px;padding:0;min-width:0}
+.pfc-stats span{font-size:10.5px;color:var(--mute);font-weight:600;white-space:nowrap}
+.pfc-stats b{font-family:Poppins;font-size:15.5px;color:var(--ink);white-space:nowrap}
+.pfc-spend b{color:var(--red2)}
+.pfc-follow{width:100%;height:40px;min-height:40px;font-size:13.5px}
+.vtick{display:inline-flex;align-items:center;margin-left:2px;vertical-align:middle}
+.bi-h{font-weight:800;font-size:14.5px;margin-bottom:4px}
+.bi-p{font-size:12.5px;line-height:1.45;margin-bottom:10px}
+.bi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bi-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bi-cell{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);text-align:center}
+.bi-cell.on{border:2px solid var(--red2);background:var(--soft)}
+.bi-cell b{font-size:13px}.bi-cell small{font-size:11px;opacity:.7}

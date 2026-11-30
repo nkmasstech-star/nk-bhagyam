@@ -1,3 +1,4 @@
+import { Tick } from '../social/Tick.jsx';
 import { useState, useEffect } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { TopBar, go, toast, useBackClose } from '../ui.jsx';
@@ -52,7 +53,7 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
       <div class="qpost-top">
         <button class="plain" onClick={() => go(own ? '/profile' : `/user/${p.uid}`)} aria-label={u.name}><Avatar id={u.avatar} size={44} /></button>
         <span style="flex:1;min-width:0">
-          <button class="plain qname" onClick={() => go(own ? '/profile' : `/user/${p.uid}`)}>{u.name}</button>
+          <span class="qname-row"><button class="plain qname" onClick={() => go(own ? '/profile' : `/user/${p.uid}`)}>{u.name}</button><Tick uid={p.uid} size={15} /></span>
           <span class="meta qsub">{fmtShort(p.day)}{p.edited ? ' · Edited' : ''}</span>
         </span>
         {!own && <button class="plain qmore" aria-label="More options" onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}>⋯</button>}
@@ -63,7 +64,9 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
         <div class="qpick-head"><b>{fmtShort(p.day)}</b><span class="meta" style="margin-left:auto">{drawOf(p.day).name} · {drawOf(p.day).code}</span></div>
         <div class="qnums">{p.sets.map((s) => <div key={s} class={hitSet.has(s) ? 'qn hit' : 'qn'}>{s}<small>{s.length} digit</small></div>)}</div>
       </div>
-      {ev.resolved && <div class={ev.won ? 'qres won' : 'qres'}>{ev.won ? `🎉 Matched · ${ev.hits.map((h) => `${h.set} (${h.prize})`).join(', ')}` : 'Did not match the result'}</div>}
+      {ev.resolved
+        ? <div class={ev.won ? 'qres won' : 'qres'}>{ev.won ? `🎉 Matched · ${ev.hits.map((h) => `${h.set} (${h.prize})`).join(', ')}` : 'Did not match the result'}<small class="vchk">✓ Checked with the verified final result</small></div>
+        : <div class="qres wait">⏳ Checked after the final result is verified</div>}
       <div class="qfoot">
         <button class={lk ? 'qact on' : 'qact'} aria-pressed={lk} onClick={() => { if (!lk) setPop(Date.now()); toggleLike(p.id); }}><span key={pop} class={pop ? 'heart pop' : 'heart'}><Heart on={lk} />{pop > 0 && <span class="sparks">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} style={`--a:${i * 45}deg`} />)}</span>}</span><span>{likeCount(p)}</span></button>
         <button class="qact" onClick={() => setCmt(true)}><span class="cm-ic">💬</span><span>{commentCount(p.id)}</span></button>

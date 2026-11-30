@@ -3,7 +3,7 @@ import { TopBar, BackBar, Disclaimer, go, ls, Pen } from '../ui.jsx';
 import { Pop } from './Quick.jsx';
 import { fmtShort, istNow, dmy, parseDmy, GAMES } from '../data/games.js';
 import { firstPrizeTail } from '../data/results.js';
-import { monthlyAnalysis, powerNK } from '../data/predictions.js';
+import { monthlyAnalysis, powerNK, isFinal } from '../data/predictions.js';
 import { IcGrid3, IcBars, IcCal, IcBox, IcVote, IcGift, IcFilter } from './icons2.jsx';
 
 const CARDS = [
@@ -18,7 +18,7 @@ export const NkBanner = () => <div class="nkban"><img src="./nk-logo.png" alt="N
 export const HubTile = ({ to, Ic, h }) => <button class="htile" onClick={() => go(to)}><span class="hti"><Ic /></span><h3>{h}</h3></button>;
 
 // NK tab: hub of cards
-const TODAY = [['3d', '3 DIGIT', 'NUMBERS'], ['board', 'BOARD', 'NUMBERS'], ['bc', 'BC', 'NUMBERS'], ['power', 'POWER', 'NUMBERS'], ['allbox', 'ALL BOARD BOX', 'NUMBERS'], ['4d', '4 DIGIT', 'NUMBERS']];
+const TODAY = [['board', 'ABC', 'BOARD'], ['3d', '3 DIGIT', 'NUMBERS'], ['bc', 'BC', 'NUMBERS'], ['power', 'POWER', 'NUMBERS'], ['allbox', 'ALL BOARD BOX', 'NUMBERS'], ['4d', '4 DIGIT', 'NUMBERS']];
 const IcProof = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4l11 5V5L3 10z" /><path d="M14 8a4 4 0 0 1 0 8M6 14l1.5 5h3l-1-4.3" /></svg>;
 const IcMsg = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>;
 const IcWave = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8c2.5-2 5.5 2 8 0s5.5 2 8 0M4 13c2.5-2 5.5 2 8 0s5.5 2 8 0M4 18c2.5-2 5.5 2 8 0s5.5 2 8 0" /></svg>;
@@ -60,9 +60,7 @@ export function Soon({ title, text }) {
 
 // 1st prize of a draw (skips today's draw until its result is complete)
 const firstOf = (d) => {
-  const today = dmy(istNow());
-  const cached = ls.get('nk_res_' + d.date, null);
-  if (d.date === today && !(cached && cached.complete)) return null;
+  if (!isFinal(d)) return null; // today's draw only after the verified final result
   const r = firstPrizeTail([d], 1)[0];
   return r || null;
 };

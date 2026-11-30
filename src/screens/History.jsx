@@ -1,6 +1,6 @@
 import { BackBar, go, Pen, PenWide, Confetti, Disclaimer } from '../ui.jsx';
 import { fmtLong, dayNum, monShort, inr, istNow, dmy } from '../data/games.js';
-import { predFor, predForHistory, check3, check4, resultOrSample, powerNK } from '../data/predictions.js';
+import { predForCached, predForHistory, check3, check4, resultOrSample, powerNK } from '../data/predictions.js';
 
 const past = (draws) => draws.filter((d) => d.date !== dmy(istNow())).slice(0, 30);
 const Dg = ({ ch, on, k }) => <span class="dg">{ch}{on && <Pen k={k} />}</span>;
@@ -40,8 +40,8 @@ function DayHead({ d, res, tags }) {
 // checks every NK prediction of that day (made by the formulas from the draws before it) against its 1st prize
 const mkey = (date) => `${date.slice(6, 10)}-${date.slice(3, 5)}`;
 const c3 = (d) => {
-  const r = resultOrSample(d); const p = predFor(d.date);
-  if (!r.first || (d.date === dmy(istNow()) && !r.complete)) return { r, p, c: null };
+  const r = resultOrSample(d); const p = predForCached(d.date);
+  if (!r.first) return { r, p, c: null }; // only the verified final result is checked
   const c = check3(p, r.first.ticket);
   c.bc = p.bc.map((x) => ({ x, hit: x === c.res.slice(-2) }));
   c.power = powerNK(mkey(d.date)).nums.includes(c.res) ? c.res : null;
@@ -51,11 +51,11 @@ const c3 = (d) => {
   return { r, p, c };
 };
 export function History3({ draws }) {
-  const wins = draws.filter((d) => d.date !== dmy(istNow()) || (resultOrSample(d) || {}).complete).slice(0, 60).map((d) => ({ d, w: c3(d) })).filter((x) => x.w.c && x.w.c.win);
+  const wins = draws.slice(0, 60).map((d) => ({ d, w: c3(d) })).filter((x) => x.w.c && x.w.c.win);
   return (
     <div>
       <BackBar title="Winnings" />
-      <div class="meta" style="padding:0 20px 12px">Days our NK predictions matched the 1st prize · tap to see</div>
+      <div class="meta" style="padding:0 20px 12px">Days our NK predictions matched the 1st prize · checked only after the final result is verified · tap to see</div>
       {wins.length ? wins.map(({ d, w }) => (
         <button key={d.date} class="li" onClick={() => go(`/h3/${d.date}`)}>
           <div class="d">{dayNum(d.date)}<small>{monShort(d.date)}</small></div>

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { loadDraws } from './data/results.js';
+import { loadDraws, cachedDraws, mergeToday, readResult } from './data/results.js';
 import { TopBar, closeTopPopup, go, APP, IconHome, IconNK, Icon4D, IconUsers, IconUser, Logo, ls } from './ui.jsx';
 import { Community } from './screens/Community.jsx';
 import { Home } from './screens/Home.jsx';
@@ -11,10 +11,11 @@ import { Predictions } from './screens/Predictions.jsx';
 import { ThreeDigit, FourDigit } from './screens/Digits.jsx';
 import { A4Home, A4High, A4Repeated, A4Formats, A4Power } from './screens/A4.jsx';
 import { setHistory } from './data/hist.js';
+import { predForCached, powerNK } from './data/predictions.js';
 import { Spend } from './screens/Spend.jsx';
 import { loadResult } from './data/results.js';
 import { hasNewFollowing } from './social/store.js';
-import { dmy, istNow } from './data/games.js';
+import { dmy, istNow, istMinutes } from './data/games.js';
 import { Splash, Login, NeedLogin, auth, isMember } from './screens/Login.jsx';
 import { History3, History3Day, History4, History4Day } from './screens/History.jsx';
 import { Lucky } from './screens/Lucky.jsx';
@@ -37,18 +38,41 @@ export const tabOn = () => ({ nk: true, '4d': true, community: true, ...ls.get('
 export function App() {
   const route = useRoute();
   const [splash, setSplash] = useState(!location.search.includes('nosplash'));
-  const [data, setData] = useState({ draws: [], sample: true, ready: false });
+  // saved draw list shows at once; the fresh list replaces it when it arrives
+  const [data, setData] = useState(() => { const c = cachedDraws(); if (c) { setHistory(c.draws); return { ...c, ready: true }; } return { draws: [], sample: true, ready: false }; });
   const [menu, setMenu] = useState(false);
   const [msg, setMsg] = useState('');
   const [, setTabsV] = useState(0);
-  useEffect(() => { const f = () => setTabsV((n) => n + 1); addEventListener('nk-tabs', f); return () => removeEventListener('nk-tabs', f); }, []);
+  useEffect(() => { const f = () => setTabsV((n) => n + 1); addEventListener('nk-tabs', f); addEventListener('nk-final', f); return () => { removeEventListener('nk-tabs', f); removeEventListener('nk-final', f); }; }, []);
 
   const refresh = () => loadDraws().then((r) => {
     setHistory(r.draws); setData({ ...r, ready: true });
     // warm up the newest results in the background so opening a card is instant
-    setTimeout(() => r.draws.slice(0, 6).forEach((d, i) => setTimeout(() => loadResult(d).catch(() => {}), i * 250)), 400);
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    setTimeout(() => r.draws.slice(0, 6).forEach((d, i) => setTimeout(() => loadResult(d).catch(() => {}), i * 400)), 600);
+    // work out today's predictions while the phone is idle, so NK / 4D pages open instantly
+    idle(() => { try { const td = dmy(istNow()); predForCached(td); powerNK(td.slice(6, 10) + '-' + td.slice(3, 5)); } catch (e) { /* ignore */ } });
   });
   useEffect(() => { refresh(); }, []);
+  // 12:00 AM: the new day's draw card and its predictions appear straight away (checked every 20 s),
+  // and from 3 PM today's result keeps being checked in the background until it is verified
+  useEffect(() => {
+    let day = dmy(istNow()); let lastV = 0;
+    const id = setInterval(() => {
+      const now = dmy(istNow());
+      if (now !== day) {
+        day = now;
+        setData((d) => { const list = mergeToday(d.draws); setHistory(list); return { ...d, draws: list }; });
+        refresh();
+      }
+      const m = istMinutes(); const r = readResult(now);
+      if (m >= 15 * 60 && m <= 21 * 60 + 30 && !(r && r.verified) && Date.now() - lastV > 60000 && !location.hash.startsWith('#/result/' + now)) {
+        lastV = Date.now();
+        setData((d) => { const td = d.draws.find((x) => x.date === now); if (td) loadResult(td).catch(() => {}); return d; });
+      }
+    }, 20000);
+    return () => clearInterval(id);
+  }, []);
   useEffect(() => {
     const sync = () => { try { const dark = document.documentElement.dataset.mode === 'dark'; const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {}); StatusBar.setBackgroundColor({ color: bg }).catch(() => {}); } catch (e) { /* web */ } };
     sync(); addEventListener('nk-theme', sync); return () => removeEventListener('nk-theme', sync);

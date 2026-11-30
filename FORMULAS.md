@@ -50,3 +50,10 @@ All predictions are made automatically from past 1st prizes. Code: `src/data/pre
 - **4 Digit Predictions**: 12 numbers. Each of the positions A, B, C, D is one of the top 6 digits, mixed.
 - **4D Lucky boxes**: 12 boxes, made of the top 6 digits plus 6 more chosen at random from those same digits.
 - **NK Lucky boxes**: the top 7 digits from the last 30 draws' 1st prize last 4 digits, plus 5 more chosen at random from those 7.
+
+## When results are used (verification order)
+1. 3:00 PM onward: live numbers come in (shown on the result page only).
+2. All numbers are out → main site marks the result complete.
+3. Final check: the backup site shows the same result (2 sites), or the main site shows the same complete result on two checks in a row (1 site) → **Verified**.
+4. Only after Verified: NK predictions (Winnings), community posts, saved posts, My picks, Lucky numbers, ticket checks and the next day's Monthly Analysis use the result.
+5. 12:00 AM: the new day's draw card (date, game, draw number) and all its predictions appear at once.

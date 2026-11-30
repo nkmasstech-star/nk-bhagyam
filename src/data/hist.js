@@ -2,7 +2,7 @@
 import { parseDmy } from './games.js';
 import { resultOrSample } from './predictions.js';
 let DRAWS = [];
-export const setHistory = (d) => { DRAWS = d || []; };
+export const setHistory = (d) => { DRAWS = d || []; dispatchEvent(new Event('nk-res')); };
 export const history = () => DRAWS;
 const t = (s) => parseDmy(s).getTime();
 // draws strictly before a date, newest first

@@ -1,7 +1,7 @@
 // Community + profile layer (same features as Q Spot 4D).
 // For now everything is kept on this phone with sample players; it moves to Firebase (shared for all users) later.
 import { istNow, dmy, parseDmy, GAMES } from '../data/games.js';
-import { resultOrSample } from '../data/predictions.js';
+import { resultOrSample, finalResult } from '../data/predictions.js';
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
@@ -64,8 +64,8 @@ function samplePosts() {
       const n = 2 + Math.floor(rnd() * 3);
       for (let j = 0; j < n; j += 1) sets.push(rnd() < 0.5 ? rn(3) : rn(4));
       // some players hit now and then (taken from that day's sample result)
-      if (k > 0 && rnd() < 0.12) { const pool = res.lower[3].list; sets[0] = pool[Math.floor(rnd() * pool.length)]; }
-      if (k > 0 && rnd() < 0.04) sets[1] = res.first.ticket.slice(-3);
+      if (k > 0 && rnd() < 0.12 && res.lower && res.lower[3]) { const pool = res.lower[3].list; sets[0] = pool[Math.floor(rnd() * pool.length)]; }
+      if (k > 0 && rnd() < 0.04 && res.first) sets[1] = res.first.ticket.slice(-3);
       out.push({ id: `s${i}_${date}`, uid: p.uid, day: date, at: parseDmy(date).getTime() + (8 + i) * 36e5, sets: [...new Set(sets)], edited: false, up: 3 + Math.floor(rnd() * 60), sample: true });
     });
   }
@@ -116,7 +116,8 @@ export function addPick(sets) { const l = myPicks(); l.unshift({ id: `k${Date.no
 export const myLucky = () => read('nk_lucky', []);
 
 // ---------- win checks (3 digits = last 3 of 1st prize; 4 digits = straight in any prize ₹5,000 to ₹100 or last 4 of top prizes) ----------
-const drawn = (date) => { if (date === today() && nowMin() < 15 * 60 + 30) return null; const r = resultOrSample({ date, code: gameOf(date).code + '-1' }); return r && r.complete ? r : null; };
+// checks start only after the FINAL VERIFIED result (never on live numbers)
+const drawn = (date) => finalResult({ date, code: gameOf(date).code + '-1' });
 export function matchSets(sets, date) {
   const r = drawn(date); if (!r) return null;
   const hits = [];
@@ -128,8 +129,22 @@ export function matchSets(sets, date) {
   });
   return hits;
 }
-export function evalPost(p) { const h = matchSets(p.sets, p.day); return h == null ? { resolved: false, won: false, hits: [] } : { resolved: true, won: h.length > 0, hits: h }; }
+// worked-out checks are kept until a result or a post changes (keeps the feed smooth)
+const EV = new Map(); const WS = new Map();
+const clearEv = () => { EV.clear(); WS.clear(); };
+addEventListener('nk-res', clearEv); addEventListener('nk-social', clearEv);
+export function evalPost(p) {
+  const k = `${p.id}|${p.day}|${p.sets.join()}`;
+  if (EV.has(k)) return EV.get(k);
+  const h = matchSets(p.sets, p.day);
+  const v = h == null ? { resolved: false, won: false, hits: [] } : { resolved: true, won: h.length > 0, hits: h };
+  EV.set(k, v); return v;
+}
 export function winStats(uid) {
+  if (WS.has(uid)) return WS.get(uid);
+  const v = winStats0(uid); WS.set(uid, v); return v;
+}
+function winStats0(uid) {
   const posts = userPosts(uid); let resolved = 0; let won = 0;
   posts.forEach((p) => { const e = evalPost(p); if (e.resolved) { resolved += 1; if (e.won) won += 1; } });
   return { posts: posts.length, resolved, won, pct: resolved >= FOLLOW_MIN ? Math.round((won / resolved) * 100) : null };

@@ -6,6 +6,7 @@ import { isMember, signOut, signInGoogle } from './Login.jsx';
 import { fmtShort, dmy } from '../data/games.js';
 import { Avatar, AVATAR_THEMES } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
+import { Tick } from '../social/Tick.jsx';
 import { PostCard, WinBadge, Composer, useSocial, Fab } from './Community.jsx';
 import { me, userInfo, winStats, followingOf, followersOf, toggleFollow, userPosts, visible, savedPosts, myLucky, myPicks, matchSets, postedToday, renameMe, setAvatar, validName, NAME_EDITS, NAME_MAX, AVATAR_EDITS } from '../social/store.js';
 
@@ -38,7 +39,17 @@ function NameSheet({ user, onClose }) {
 const Gear = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
 function Entry({ n, sub, sets, day }) {
   const h = matchSets(sets || [n], day);
-  return <div class="qhit"><span class="n">{n}</span><span style="flex:1;min-width:0"><b>{sub}</b><span class="meta" style="display:block">{h == null ? 'Waiting for the result' : h.length ? `🎉 Matched ${h.map((x) => x.prize).join(', ')}` : 'Did not match'}</span></span></div>;
+  return <div class="qhit"><span class="n">{n}</span><span style="flex:1;min-width:0"><b>{sub}</b><span class="meta" style="display:block">{h == null ? '⏳ Checked after the final result is verified' : h.length ? `🎉 Matched ${h.map((x) => x.prize).join(', ')} · ✓ verified result` : 'Did not match · ✓ verified result'}</span></span></div>;
+}
+
+// this month's spending (Spend Tracker), short: ₹850, ₹1.2K, ₹1.5L
+function spendShort() {
+  const now = new Date(Date.now() + (new Date().getTimezoneOffset() + 330) * 6e4);
+  const tail = `-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`;
+  const n = (ls.get('nk_spend', []) || []).filter((e) => e.date && e.date.endsWith(tail)).reduce((a, e) => a + (+e.spent || 0), 0);
+  if (n >= 1e5) return `₹${(n / 1e5).toFixed(n >= 1e6 ? 0 : 1)}L`;
+  if (n >= 1e3) return `₹${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K`;
+  return `₹${n}`;
 }
 
 // Own profile (/profile) or another player's page (/user/:id) — social-media style, same as Q Spot 4D
@@ -61,20 +72,18 @@ export function Profile({ uid }) {
         ? <div class="bar"><div class="ttl" style="margin-left:8px;font-size:20px">Profile</div><button class="ib" aria-label="Settings" onClick={() => go('/settings')}><Gear /></button></div>
         : <BackBar title="Player" />}
       <div class="qwrap">
-        <div class="qpf">
-          <div class="qpf-cover" />
-          <div class="qpf-main">
-            <button class="plain qpf-av" disabled={!own} onClick={() => own && setPicker(true)} aria-label="Change avatar"><Avatar id={u.avatar} size={62} ring />{own && <i class="qpf-edit">✎</i>}</button>
-            <div class="qpf-name">{u.name}</div>
-            <div class="qpf-stats">
-              <div><b>{st.posts}</b><span>Posts</span></div>
-              <div><b>{followersOf(id)}</b><span>Followers</span></div>
-              <div><b>{own ? followingOf().length : '—'}</b><span>Following</span></div>
+        <div class="pfc">
+          <button class="plain pfc-av" disabled={!own} onClick={() => own && go('/settings')} aria-label="Profile"><Avatar id={u.avatar} size={60} ring /></button>
+          <div class="pfc-info">
+            <div class="pfc-name"><span>{u.name}</span><Tick uid={id} own={own} /></div>
+            <div class={own ? 'pfc-stats four' : 'pfc-stats'}>
+              <div><span>Posts</span><b>{st.posts}</b></div>
+              <div><span>Followers</span><b>{followersOf(id)}</b></div>
+              {own && <div><span>Following</span><b>{followingOf().length}</b></div>}
+              {own && <button class="plain pfc-spend" onClick={() => go('/spend')}><span>Spending</span><b>{spendShort()}</b></button>}
             </div>
-            {own
-              ? <div class="qpf-btns"><button class="qbtn ghost spendbtn" onClick={() => go('/spend')}>💰 Spend Tracker</button><button class="qbtn" onClick={() => (postedToday() ? toast('You have already posted today. See your post below.') : setComp({}))}>Place your prediction</button></div>
-              : <button class={fl ? 'qbtn ghost' : 'qbtn'} onClick={() => toggleFollow(id)}>{fl ? 'Following' : 'Follow'}</button>}
           </div>
+          {!own && <button class={fl ? 'qbtn ghost pfc-follow' : 'qbtn pfc-follow'} onClick={() => toggleFollow(id)}>{fl ? 'Following' : 'Follow'}</button>}
         </div>
         <div class="qtabs" style="margin:14px 0 8px">{tabs.map(([k, l]) => <button key={k} class={tab === k ? 'qtab on' : 'qtab'} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'posts' && <div class="qsec"><h3>Posts</h3></div>}

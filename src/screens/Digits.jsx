@@ -1,6 +1,6 @@
 import { BackBar, TopBar, Hero, Note, go, IconClock } from '../ui.jsx';
 import { fmtLong, fmtShort, istNow, dmy } from '../data/games.js';
-import { predFor } from '../data/predictions.js';
+import { predForCached } from '../data/predictions.js';
 import { HubTile, NkBanner } from './NK.jsx';
 import { IcGift, IcPulse } from './icons2.jsx';
 
@@ -27,9 +27,9 @@ function Poster({ d, children }) {
 const Ttl = ({ children }) => <div class="nkt">{children}</div>;
 const Nums = ({ list, sep = '.' }) => <div class="nkn">{list.map((x, i) => <b key={i}>{x}{i < list.length - 1 ? sep : ''}</b>)}</div>;
 
-const SECS = { '3d': '3 Digit Numbers', board: 'Board Numbers', bc: 'BC Numbers', allbox: 'All Board Box Numbers', '4d': '4 Digit Numbers' };
+const SECS = { '3d': '3 Digit Numbers', board: 'ABC Board', bc: 'BC Numbers', allbox: 'All Board Box Numbers', '4d': '4 Digit Numbers' };
 export function ThreeDigit({ draws, sec }) {
-  const d = todayDraw(draws); const p = predFor(dmy(istNow()));
+  const d = todayDraw(draws); const p = predForCached(dmy(istNow()));
   const show = (k) => !sec || sec === k;
   return (
     <div class={sec ? 'onesec' : ''}>
@@ -57,7 +57,7 @@ export function ThreeDigit({ draws, sec }) {
 }
 
 export function FourDigit({ draws, tab }) {
-  const d = todayDraw(draws); const p = predFor(dmy(istNow()));
+  const d = todayDraw(draws); const p = predForCached(dmy(istNow()));
   return (
     <div>
       <Head tab={tab} title="4 Digit Prediction" />
