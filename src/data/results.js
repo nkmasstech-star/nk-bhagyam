@@ -50,7 +50,7 @@ export async function syncHistory() {
   if (!Array.isArray(list) || !list.length) return false;
   list.forEach((r) => {
     const k = 'nk_res_' + r.date; const c = store.get(k);
-    if (!(c && c.verified && c.first)) store.set(k, { ...r, source: 'main', complete: true, verified: true, sites: 1 });
+    if (!(c && c.verified && c.first && !c.hist)) store.set(k, { ...r, source: 'main', complete: true, verified: true, sites: 1, hist: 1 }); // history copies are refreshed when GitHub fixes them
   });
   store.set('nk_hist_draws', list.map((r) => ({ date: r.date, name: r.name, code: r.code, link: null })));
   store.set('nk_hist_upd', meta.updated);
