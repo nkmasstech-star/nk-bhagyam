@@ -11,8 +11,14 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { registerPlugin } from '@capacitor/core';
 
-export const AD_TEST = true;
-const IDS = {
+// Test builds use Google's test ads; the Play Store build (npm run build:release) uses the real Malabar Results units.
+export const RELEASE = import.meta.env.VITE_RELEASE === '1';
+export const AD_TEST = !RELEASE;
+const IDS = RELEASE ? {
+  interstitial: 'ca-app-pub-1116963475189668/8264986798',
+  rewarded: 'ca-app-pub-1116963475189668/6951905121',
+  native: 'ca-app-pub-1116963475189668/9442337093',
+} : {
   interstitial: 'ca-app-pub-3940256099942544/1033173712',
   rewarded: 'ca-app-pub-3940256099942544/5224354917',
   native: 'ca-app-pub-3940256099942544/2247696110',

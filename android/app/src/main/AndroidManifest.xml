@@ -12,8 +12,8 @@
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_m" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/push_blue" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="main" />
-        <!-- AdMob app id: Google TEST id for test builds; replaced with the real NK Guessing / Malabar AdMob app id at release -->
-        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>
+        <!-- AdMob app id: Google TEST id in test builds, the real Malabar Results id in the Play Store build (see build.gradle) -->
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}"/>
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -45,5 +45,4 @@
 
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'preact/hooks';
 import { THEMES, DEFAULT_THEME, applyTheme } from '../data/themes.js';
+import { RELEASE } from '../ads.jsx';
 import { Updater, APK_URL, currentBuild, latestBuild } from '../data/update.js';
 import { BackBar, go, ls, toast, APP } from '../ui.jsx';
 import { isMember, signOut, signInGoogle, G } from './Login.jsx';
@@ -164,7 +165,7 @@ export function Settings() {
   return (
     <div>
       <BackBar title="Settings" />
-      <UpdateCard />
+      {!RELEASE && <UpdateCard />}
       {member && <div class="list">
         <div class="lr tcol"><b>Edit profile</b></div>
         <button class="lr" onClick={() => setNameOpen(true)}><span class="li2">✎</span><b>Name<br /><small>{user.name} · {NAME_EDITS - (user.nameEdits || 0)} changes left</small></b><span>›</span></button>

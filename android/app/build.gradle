@@ -1,6 +1,7 @@
 apply plugin: 'com.android.application'
 
 def buildNum = (System.getenv("BUILD_NUM") ?: "1").toInteger()
+def relName = System.getenv("VERSION_NAME") ?: ("0.1." + buildNum)
 
 android {
     namespace = "com.nkbhagyam.app"
@@ -11,7 +12,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // build number comes from GitHub Actions so every test build can update the installed app
         versionCode buildNum
-        versionName "0.1." + buildNum
+        versionName relName
+        manifestPlaceholders = [admobAppId: "ca-app-pub-3940256099942544~3347511713"] // Google test app id
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -33,6 +35,8 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
+            // Play Store build: real AdMob app id; signed afterwards with the upload key (tools/sign-aab.sh)
+            manifestPlaceholders = [admobAppId: (System.getenv("ADMOB_APP_ID") ?: "ca-app-pub-3940256099942544~3347511713")]
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

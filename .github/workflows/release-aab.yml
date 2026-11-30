@@ -1,0 +1,34 @@
+name: Build Play Store bundle (AAB)
+# Builds the release bundle (real ads, no test updater). It is NOT signed here: the upload key is kept off GitHub,
+# and the bundle is signed afterwards with tools/sign-aab.sh, then uploaded to Play Console.
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Version name shown on Play (e.g. 1.0.0)', default: '1.0.0' }
+permissions:
+  contents: write
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run build:release
+      - run: npx cap sync android
+      - run: chmod +x gradlew && ./gradlew bundleRelease
+        working-directory: android
+        env:
+          BUILD_NUM: ${{ github.run_number }}
+          VERSION_NAME: ${{ github.event.inputs.version }}
+          ADMOB_APP_ID: ca-app-pub-1116963475189668~5231242305
+      - name: Publish unsigned bundle
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab Malabar-release-unsigned.aab
+          echo "{\"versionCode\": ${{ github.run_number }}, \"versionName\": \"${{ github.event.inputs.version }}\"}" > release.json
+          gh release delete release-aab -y --cleanup-tag || true
+          gh release create release-aab Malabar-release-unsigned.aab release.json --title "Play bundle (unsigned)" --notes "Sign with the upload key before uploading" --prerelease
