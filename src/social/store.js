@@ -1,6 +1,6 @@
 // Community + profile layer (same features as Q Spot 4D).
 // For now everything is kept on this phone with sample players; it moves to Firebase (shared for all users) later.
-import { istNow, dmy, parseDmy, GAMES } from '../data/games.js';
+import { istNow, dmy, parseDmy, GAMES, inr } from '../data/games.js';
 import { resultOrSample, finalResult } from '../data/predictions.js';
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
@@ -123,9 +123,9 @@ export function matchSets(sets, date) {
   const hits = [];
   const top = [['1st', r.first && r.first.ticket], ['2nd', r.second && r.second.ticket], ['3rd', r.third && r.third.ticket]].filter((x) => x[1]);
   sets.forEach((s) => {
-    if (s.length === 3) { if (r.first && r.first.ticket.replace(/\D/g, '').endsWith(s)) hits.push({ set: s, prize: '1st prize last 3' }); return; }
-    top.forEach(([l, tk]) => { if (tk.replace(/\D/g, '').endsWith(s)) hits.push({ set: s, prize: `${l} prize last 4` }); });
-    (r.lower || []).forEach((pr) => { if (pr.list.includes(s)) hits.push({ set: s, prize: `${pr.label} prize` }); });
+    if (s.length === 3) { if (r.first && r.first.ticket.replace(/\D/g, '').endsWith(s)) hits.push({ set: s, prize: '1st prize · last 3 digits' }); return; }
+    top.forEach(([l, tk]) => { if (tk.replace(/\D/g, '').endsWith(s)) hits.push({ set: s, prize: `${l} prize · last 4 digits` }); });
+    (r.lower || []).forEach((pr) => { if (pr.list.includes(s)) hits.push({ set: s, prize: `${pr.label} prize${pr.amt ? ` · ${inr(pr.amt)}` : ''}` }); });
   });
   return hits;
 }

@@ -7,6 +7,7 @@ import { fmtShort, dmy } from '../data/games.js';
 import { Avatar, AVATAR_THEMES } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
 import { Tick } from '../social/Tick.jsx';
+import { photoOf, setPhoto, removePhoto, photoChangesLeft, PHOTO_MAX_CHANGES } from '../social/photo.js';
 import { PostCard, WinBadge, Composer, useSocial, Fab } from './Community.jsx';
 import { me, userInfo, winStats, followingOf, followersOf, toggleFollow, userPosts, visible, savedPosts, myLucky, myPicks, matchSets, postedToday, renameMe, setAvatar, validName, NAME_EDITS, NAME_MAX, AVATAR_EDITS } from '../social/store.js';
 
@@ -17,7 +18,7 @@ function AvatarPicker({ current, onClose, left }) {
       <div class="meta" style="margin-bottom:8px">Avatar changes left: {left}</div>
       <div class="qchips scroll">{AVATAR_THEMES.map((a, i) => <button key={a.name} class={th === i ? 'qchip on sm' : 'qchip sm'} onClick={() => setTh(i)}>{a.name}</button>)}</div>
       <div class="qav-grid">{Array.from({ length: 100 }, (_, k) => th * 100 + k).map((id) => (
-        <button key={id} class={id === current ? 'qav-pick on' : 'qav-pick'} aria-label={`Avatar ${id + 1}`} onClick={() => { const r = setAvatar(id); if (r.error) { toast(r.error); return; } onClose(); }}><Avatar id={id} size={50} /></button>
+        <button key={id} class={id === current ? 'qav-pick on' : 'qav-pick'} aria-label={`Avatar ${id + 1}`} onClick={() => { const r = setAvatar(id); if (r.error) { toast(r.error); return; } if (photoOf('me')) removePhoto(); onClose(); }}><Avatar id={id} size={50} /></button>
       ))}</div>
     </Sheet>
   );
@@ -39,7 +40,7 @@ function NameSheet({ user, onClose }) {
 const Gear = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
 function Entry({ n, sub, sets, day }) {
   const h = matchSets(sets || [n], day);
-  return <div class="qhit"><span class="n">{n}</span><span style="flex:1;min-width:0"><b>{sub}</b><span class="meta" style="display:block">{h == null ? '⏳ Checked after the final result is verified' : h.length ? `🎉 Matched ${h.map((x) => x.prize).join(', ')} · ✓ verified result` : 'Did not match · ✓ verified result'}</span></span></div>;
+  return <div class="qhit"><span class="n">{n}</span><span style="flex:1;min-width:0"><b>{sub}</b><span class="meta" style="display:block">{h == null ? 'Waiting for the final result' : h.length ? `🎉 Matched ${h.map((x) => x.prize).join(', ')}` : 'Did not match'}</span></span></div>;
 }
 
 // this month's spending (Spend Tracker), short: ₹850, ₹1.2K, ₹1.5L
@@ -73,7 +74,7 @@ export function Profile({ uid }) {
         : <BackBar title="Player" />}
       <div class="qwrap">
         <div class="pfc">
-          <button class="plain pfc-av" disabled={!own} onClick={() => own && go('/settings')} aria-label="Profile"><Avatar id={u.avatar} size={60} ring /></button>
+          <button class="plain pfc-av" disabled={!own} onClick={() => own && go('/settings')} aria-label="Profile"><Avatar id={u.avatar} uid={id} size={60} ring /></button>
           <div class="pfc-info">
             <div class="pfc-name"><span>{u.name}</span><Tick uid={id} own={own} /></div>
             <div class={own ? 'pfc-stats four' : 'pfc-stats'}>
@@ -143,6 +144,14 @@ export function Settings() {
   const tgTab = (k) => { const n = { ...tabs, [k]: !tabs[k] }; setTabs(n); ls.set('nk_tabs', n); window.dispatchEvent(new Event('nk-tabs')); };
   const [picker, setPicker] = useState(false); const [nameOpen, setNameOpen] = useState(false); const [confirmDel, setConfirmDel] = useState(false);
   const [, tick] = useState(0);
+  const [picSheet, setPicSheet] = useState(false); const [busy, setBusy] = useState(false);
+  const pickFile = async (e) => {
+    const f = e.currentTarget.files && e.currentTarget.files[0]; e.currentTarget.value = '';
+    if (!f) return;
+    setBusy(true); const r = await setPhoto(f); setBusy(false);
+    if (r.error) { toast(r.error); return; }
+    setPicSheet(false); tick((x) => x + 1); toast('Profile photo updated');
+  };
   const member = isMember(); const user = me();
   const setLanguage = (k) => { if (k === lang) return; ls.set('nk_lang', k); location.reload(); };
   const del = (label, keys) => { if (confirm(`${label}? This cannot be undone.`)) { clearKeys(keys); window.dispatchEvent(new Event('nk-social')); tick((x) => x + 1); toast('Deleted'); } };
@@ -153,7 +162,7 @@ export function Settings() {
       {member && <div class="list">
         <div class="lr tcol"><b>Edit profile</b></div>
         <button class="lr" onClick={() => setNameOpen(true)}><span class="li2">✎</span><b>Name<br /><small>{user.name} · {NAME_EDITS - (user.nameEdits || 0)} changes left</small></b><span>›</span></button>
-        <button class="lr" onClick={() => setPicker(true)}><span class="li2"><Avatar id={user.avatar} size={30} /></span><b>Profile sticker<br /><small>{AVATAR_EDITS - (user.avatarEdits || 0)} changes left</small></b><span>›</span></button>
+        <button class="lr" onClick={() => setPicSheet(true)}><span class="li2"><Avatar id={user.avatar} uid="me" size={30} /></span><b>Change profile picture<br /><small>Photo from gallery or a sticker</small></b><span>›</span></button>
       </div>}
       <div class="list">
         <div class="lr tcol"><b>Theme · {THEMES[theme] ? THEMES[theme].name : ''}</b><div class="themes">{Object.entries(THEMES).map(([id, t]) => <button key={id} class={theme === id ? 'on' : ''} aria-label={t.name} onClick={() => pick(id)}><i style={`background:${t.sw[0]}`} /><i style={`background:${t.sw[1]}`} /></button>)}</div></div>
@@ -183,9 +192,24 @@ export function Settings() {
         <div class="lr tcol"><b>Account</b></div>
         <div class="lr"><span class="li2">👤</span><b>{member ? 'Signed in' : 'Guest mode'}<br /><small>{member ? 'Google account' : 'Sign in to use Community and Profile'}</small></b>{member ? <button class="sbtn" onClick={() => { signOut(); go('/home'); }}>Sign out</button> : <button class="sbtn" onClick={() => { signInGoogle(); }}>Sign in</button>}</div>
         {member && !confirmDel && <button class="lr" onClick={() => setConfirmDel(true)}><span class="li2">⚠</span><b style="color:#E5484D">Delete my account</b><span>›</span></button>}
-        {member && confirmDel && <div class="lr tcol"><b>This permanently deletes your profile, posts and saved items. It cannot be undone.</b><div style="display:flex;gap:8px;margin-top:8px;width:100%"><button class="qbtn ghost" style="height:42px" onClick={() => setConfirmDel(false)}>Cancel</button><button class="qbtn" style="height:42px;background:#E5484D" onClick={() => { clearKeys(['nk_me', 'nk_posts', 'nk_saved', 'nk_likes', 'nk_follow', 'nk_picks', 'nk_lucky', 'nk_spend', 'nk_spend_budget', 'nk_blocks', 'nk_hide', 'nk_reports']); signOut(); toast('Account deleted'); go('/home'); }}>Delete</button></div></div>}
+        {member && confirmDel && <div class="lr tcol"><b>This permanently deletes your profile, posts and saved items. It cannot be undone.</b><div style="display:flex;gap:8px;margin-top:8px;width:100%"><button class="qbtn ghost" style="height:42px" onClick={() => setConfirmDel(false)}>Cancel</button><button class="qbtn" style="height:42px;background:#E5484D" onClick={() => { clearKeys(['nk_me', 'nk_posts', 'nk_saved', 'nk_likes', 'nk_follow', 'nk_picks', 'nk_lucky', 'nk_spend', 'nk_spend_budget', 'nk_blocks', 'nk_hide', 'nk_reports', 'nk_photo']); signOut(); toast('Account deleted'); go('/home'); }}>Delete</button></div></div>}
       </div>
       <div class="disc">{APP.full} · version {APP.version}</div>
+      {picSheet && (
+        <Sheet title="Change profile picture" onClose={() => !busy && setPicSheet(false)}>
+          <label class={photoChangesLeft() > 0 && !busy ? 'gtype' : 'gtype off'}>
+            <span class="gt-ic">🖼️</span>
+            <span><b>{busy ? 'Uploading…' : 'Upload from gallery'}</b><small>Any size. We crop and shrink it for you. Changes left: {Math.max(0, photoChangesLeft())} of {PHOTO_MAX_CHANGES}</small></span>
+            <input type="file" accept="image/*" style="display:none" disabled={busy || photoChangesLeft() <= 0} onChange={pickFile} />
+          </label>
+          <button class="gtype" disabled={busy} onClick={() => { setPicSheet(false); setPicker(true); }}>
+            <span class="gt-ic">😀</span>
+            <span><b>Choose a sticker</b><small>Avatar changes left: {AVATAR_EDITS - (user.avatarEdits || 0)}</small></span>
+          </button>
+          {photoOf('me') && <button class="qbtn ghost" style="margin-top:4px;color:#E5484D" disabled={busy} onClick={() => { removePhoto(); setPicSheet(false); tick((x) => x + 1); toast('Photo removed'); }}>Remove photo, use my sticker</button>}
+          <div class="meta" style="font-size:12px;line-height:1.45;margin-top:10px">Use a photo you are allowed to share. Photos reported by players are hidden.</div>
+        </Sheet>
+      )}
       {picker && <AvatarPicker current={user.avatar} left={AVATAR_EDITS - (user.avatarEdits || 0)} onClose={() => { setPicker(false); tick((x) => x + 1); }} />}
       {nameOpen && <NameSheet user={user} onClose={() => { setNameOpen(false); tick((x) => x + 1); }} />}
     </div>

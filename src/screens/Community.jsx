@@ -51,7 +51,7 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
   return (
     <div class="qpost">
       <div class="qpost-top">
-        <button class="plain" onClick={() => go(own ? '/profile' : `/user/${p.uid}`)} aria-label={u.name}><Avatar id={u.avatar} size={44} /></button>
+        <button class="plain" onClick={() => go(own ? '/profile' : `/user/${p.uid}`)} aria-label={u.name}><Avatar id={u.avatar} uid={p.uid} size={44} /></button>
         <span style="flex:1;min-width:0">
           <span class="qname-row"><button class="plain qname" onClick={() => go(own ? '/profile' : `/user/${p.uid}`)}>{u.name}</button><Tick uid={p.uid} size={15} /></span>
           <span class="meta qsub">{fmtShort(p.day)}{p.edited ? ' · Edited' : ''}</span>
@@ -64,9 +64,9 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
         <div class="qpick-head"><b>{fmtShort(p.day)}</b><span class="meta" style="margin-left:auto">{drawOf(p.day).name} · {drawOf(p.day).code}</span></div>
         <div class="qnums">{p.sets.map((s) => <div key={s} class={hitSet.has(s) ? 'qn hit' : 'qn'}>{s}<small>{s.length} digit</small></div>)}</div>
       </div>
-      {ev.resolved
-        ? <div class={ev.won ? 'qres won' : 'qres'}>{ev.won ? `🎉 Matched · ${ev.hits.map((h) => `${h.set} (${h.prize})`).join(', ')}` : 'Did not match the result'}<small class="vchk">✓ Checked with the verified final result</small></div>
-        : <div class="qres wait">⏳ Checked after the final result is verified</div>}
+      {ev.resolved && (ev.won
+        ? <div class="qres won">{ev.hits.map((h) => <div key={h.set + h.prize} class="qwl">🎉 <b>{h.set}</b> · {h.prize}</div>)}<small class="vchk">Please check your ticket with the official Kerala lottery result (Kerala Government Gazette) before claiming.</small></div>
+        : <div class="qres">Did not match the result</div>)}
       <div class="qfoot">
         <button class={lk ? 'qact on' : 'qact'} aria-pressed={lk} onClick={() => { if (!lk) setPop(Date.now()); toggleLike(p.id); }}><span key={pop} class={pop ? 'heart pop' : 'heart'}><Heart on={lk} />{pop > 0 && <span class="sparks">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} style={`--a:${i * 45}deg`} />)}</span>}</span><span>{likeCount(p)}</span></button>
         <button class="qact" onClick={() => setCmt(true)}><span class="cm-ic">💬</span><span>{commentCount(p.id)}</span></button>
@@ -95,7 +95,7 @@ function Comments({ p, onClose }) {
   return (
     <Sheet title={`Comments · ${list.length}`} onClose={onClose}>
       {list.length ? list.map((c) => { const u = userInfo(c.uid); return (
-        <div key={c.id} class="qcmt"><Avatar id={u.avatar} size={32} /><div><b>{u.name}</b><span>{c.text}</span></div>
+        <div key={c.id} class="qcmt"><Avatar id={u.avatar} uid={c.uid} size={32} /><div><b>{u.name}</b><span>{c.text}</span></div>
           {c.uid === 'me' ? <button class="ib" aria-label="Delete" onClick={() => deleteComment(p.id, c.id)}>×</button> : <button class="ib" aria-label="Report" onClick={() => { hideComment(c.id); toast('Comment reported'); }}>⋯</button>}
         </div>); }) : <div class="empty">No comments yet.</div>}
       <div class="qcmt-in"><input class="qinput" maxLength={200} placeholder="Write a comment" value={v} onInput={(e) => { setV(e.currentTarget.value); setErr(''); }} /><button class="qbtn" style="width:auto;padding:0 16px" disabled={!v.trim()} onClick={send}>Send</button></div>
@@ -160,7 +160,7 @@ function LeadersTab() {
     <div>
       <div class="qchips">{Object.entries(BOARD).map(([k, b]) => <button key={k} class={per === k ? 'qchip on sm' : 'qchip sm'} onClick={() => setPer(k)}>{b.label}</button>)}</div>
       {list.length ? list.map((r, i) => { const u = userInfo(r.uid); return (
-        <button key={r.uid} class="qlead" onClick={() => go(r.uid === 'me' ? '/profile' : `/user/${r.uid}`)}><span class="rk">{MEDAL[i]}</span><Avatar id={u.avatar} size={38} /><div><b>{u.name}</b><small>{r.won} win{r.won > 1 ? 's' : ''} · {r.resolved} checked</small></div>{i < 3 && <i>🏆</i>}</button>); })
+        <button key={r.uid} class="qlead" onClick={() => go(r.uid === 'me' ? '/profile' : `/user/${r.uid}`)}><span class="rk">{MEDAL[i]}</span><Avatar id={u.avatar} uid={r.uid} size={38} /><div><b>{u.name}</b><small>{r.won} win{r.won > 1 ? 's' : ''} · {r.resolved} checked</small></div>{i < 3 && <i>🏆</i>}</button>); })
         : <div class="qpanel"><div class="empty">No winners yet for this period.</div></div>}
     </div>
   );

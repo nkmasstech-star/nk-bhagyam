@@ -13,7 +13,7 @@ function Wait() { return <div class="res"><IconClock />Result live at {RESULT_AT
 function Top({ title, p, wait }) {
   return (
     <div class="card"><div class="band">{title}</div>
-      {p ? <><div class="amt">{inr(p.amt || 0)}</div><div class="big">{p.ticket}</div><div class="place">{[p.place, p.agent && `Agent: ${p.agent}`, p.agency].filter(Boolean).join(' · ')}</div></> : wait}
+      {p ? <><div class="amt">{inr(p.amt || 0)}</div><div class="big">{p.ticket}</div>{p.place && <div class="place">{p.place}</div>}</> : wait}
     </div>
   );
 }
@@ -78,8 +78,6 @@ export function Result({ draws, date }) {
       <BackBar title={`${draw.name} ${draw.code}`} right={live ? <span class="live">LIVE</span> : <span style="width:42px" />} />
       {live && <button class={voice ? 'vtog on' : 'vtog'} onClick={tgVoice}>{voice ? '🔊 Voice on · new numbers are read aloud' : '🔇 Voice off · tap to hear new numbers'}</button>}
       <Hero draw={draw} fmt={fmtLong} />
-      {res && res.verified && <div class="vbadge ok">✓ Final result verified{res.sites === 2 ? ' · 2 sites matched' : ''} · wins are checked</div>}
-      {today && res && res.complete && !res.verified && <div class="vbadge">⏳ All numbers are out · verifying the final result…</div>}
       <Top title="1st Prize" p={res && res.first} wait={wait} />
       <div class="card"><div class="band">Consolation Prize</div>
         {res && res.cons ? <><div class="amt">{inr(res.cons.amt)}</div><div class="grid g2">{res.cons.list.concat(res.cons.list.length % 2 ? [''] : []).map((t, i) => <span key={i}>{t || ' '}</span>)}</div></> : res && res.first ? <div class="place" style="padding-top:12px">Same number in all other series</div> : wait}

@@ -55,7 +55,7 @@ export function History3({ draws }) {
   return (
     <div>
       <BackBar title="Winnings" />
-      <div class="meta" style="padding:0 20px 12px">Days our NK predictions matched the 1st prize · checked only after the final result is verified · tap to see</div>
+      <div class="meta" style="padding:0 20px 12px">Days our NK predictions matched the 1st prize · tap to see</div>
       {wins.length ? wins.map(({ d, w }) => (
         <button key={d.date} class="li" onClick={() => go(`/h3/${d.date}`)}>
           <div class="d">{dayNum(d.date)}<small>{monShort(d.date)}</small></div>

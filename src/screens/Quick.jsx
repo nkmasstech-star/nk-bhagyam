@@ -113,7 +113,7 @@ export function QuickScan({ draws, onClose }) {
     const res = await resultFor(draw).catch(() => null);
     setBusy(false);
     if (!res || !res.first) { setO({ wait: `${draw.name} ${draw.code} · result comes at 3:00 PM. Check again after the draw.` }); return; }
-    if (!finalRes(res, draw.date)) { setO({ wait: `${draw.name} ${draw.code} · the result is still coming in or being verified. We check tickets only with the final verified result. Try again in a few minutes.` }); return; }
+    if (!finalRes(res, draw.date)) { setO({ wait: `${draw.name} ${draw.code} · the full result is not out yet. We check tickets only with the final result. Try again in a few minutes.` }); return; }
     setO({ hits: checkFull(res, t.text), draw, title: `Ticket ${t.text}` });
   };
   const scan = async () => {
