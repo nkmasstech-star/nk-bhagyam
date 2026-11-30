@@ -704,3 +704,8 @@ html,body{overflow-x:clip;max-width:100%}
 .lr.nt.unread{background:color-mix(in srgb,var(--red2) 7%,var(--card))}
 .lr.nt small.nt-t{display:block;margin-top:3px;font-size:11px;opacity:.7}
 .nt-dot{width:9px;height:9px;border-radius:50%;background:#E5484D;flex:none;margin-top:6px}
+.tnhead{background:var(--red2);color:#fff;border-radius:18px 18px 0 0;padding:9px 14px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center}
+.tnhead b{font-family:Poppins;font-size:19px;letter-spacing:.5px}
+.tnhead span{font-size:12px;font-weight:600;opacity:.92}
+.tnhead+.tncard{border-top-left-radius:0;border-top-right-radius:0}
+.qinput.bad{border-color:#E5484D!important;box-shadow:0 0 0 2px rgba(229,72,77,.18);color:#C62828}

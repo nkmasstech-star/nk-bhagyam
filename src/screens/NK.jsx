@@ -34,7 +34,7 @@ export function NKHome({ draws }) {
       <TopBar />
       <NkBanner />
       <div class="tnwrap">
-        <div class="tntabs"><b>TODAY NUMBERS</b><span>{d ? d.date.replace(/-/g, '/') : ''}</span></div>
+        <div class="tnhead"><b>{d ? d.date.replace(/-/g, '/') : ''}</b><span>Predictions for {d ? `${d.name} ${d.code}` : 'the next draw'}</span></div>
         <div class="tncard">{TODAY.map(([k, a, b]) => (
           <button key={k} class={k === 'allbox' ? 'dtile long' : 'dtile'} onClick={() => go2(k)}><span class="dia"><i><b>{a}</b><b>{b}</b></i></span></button>
         ))}</div>

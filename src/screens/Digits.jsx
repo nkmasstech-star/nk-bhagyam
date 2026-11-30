@@ -65,7 +65,7 @@ export function FourDigit({ draws, tab }) {
       {d && <div class="forchip"><span>Prediction for</span><b>{fmtShort(d.date)}</b><i>{d.name} · {d.code}</i></div>}
       <div class="card" style="margin-top:0"><div class="band">4 Digit Predictions</div>
         <div class="grid">{p.list4.map((n) => <span key={n}>{n}</span>)}</div></div>
-      <button class="row-link" onClick={() => go('/h4')}><div><b>History Predictions</b><small>Winning numbers circled</small></div><span>›</span></button>
+      <button class="row-link" onClick={() => go('/h4')}><div><b>History Winning Predictions</b><small>Days our numbers matched · circled</small></div><span>›</span></button>
       {tab && <Extra />}
       <Note><b>Disclaimer</b> · History-based probability suggestions for the <b>4 digit prizes (₹5,000 to ₹100)</b>. <b>Not 100% sure</b>, for <b>entertainment purposes only</b>. We do not promote any online game, betting or gambling.</Note>
     </div>

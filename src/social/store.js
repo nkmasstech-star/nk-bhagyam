@@ -2,6 +2,7 @@
 // For now everything is kept on this phone with sample players; it moves to Firebase (shared for all users) later.
 import { istNow, dmy, parseDmy, GAMES, inr } from '../data/games.js';
 import { resultOrSample, finalResult } from '../data/predictions.js';
+import { readResult } from '../data/results.js';
 import { addNote } from '../data/notify.js';
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
@@ -88,8 +89,21 @@ export const userInfo = (uid) => (uid === 'me' ? me() : PLAYERS.find((p) => p.ui
 const mine = () => read('nk_posts', []);
 export const allPosts = () => [...mine(), ...sample()].sort((a, b) => b.at - a.at);
 export const userPosts = (uid) => allPosts().filter((p) => p.uid === uid);
-export const postedToday = () => mine().some((p) => p.day === today());
-export const cutoffPassed = (p) => p.day !== today() || nowMin() >= CUTOFF_MIN;
+// Posting window (one post per draw):
+// - today's draw: until 2:00 PM (1 hour before the 3 PM draw)
+// - next draw: after today's full result is in and from 6:00 PM
+// - in between: closed (likes, comments and reading still work)
+const tomorrow = () => { const n = istNow(); return dmy(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1)); };
+export function postWindow() {
+  const m = nowMin(); const t = today();
+  if (m < 14 * 60) return { open: true, day: t };
+  const done = !!finalResult({ date: t, code: '' }); const noDraw = !readResult(t);
+  if (m >= 18 * 60 && (done || noDraw)) return { open: true, day: tomorrow() };
+  return { open: false, msg: m < 18 * 60 ? 'Posting for today\'s draw closed at 2:00 PM. Posts for the next draw open after the full result, from 6:00 PM.' : 'Posts for the next draw open as soon as today\'s full result is in.' };
+}
+export const postedToday = () => { const w = postWindow(); return w.open && mine().some((p) => p.day === w.day); };
+// edit / delete until 1:00 PM of the post's draw day
+export const cutoffPassed = (p) => { const t = today(); if (p.day === t) return nowMin() >= CUTOFF_MIN; return parseDmy(p.day) < parseDmy(t); };
 export const canEdit = (p) => p.uid === 'me' && !p.edited && !cutoffPassed(p);
 export const canDelete = (p) => p.uid === 'me' && !cutoffPassed(p);
 export function validSets(sets) {
@@ -98,7 +112,7 @@ export function validSets(sets) {
   if (new Set(sets).size !== sets.length) return 'Remove repeated numbers.';
   return '';
 }
-export function createPost(sets) { const l = mine(); const id = `p${Date.now().toString(36)}`; sampleActivity(id); l.unshift({ id, uid: 'me', day: today(), at: Date.now(), sets, edited: false, up: 0 }); write('nk_posts', l); bump(); }
+export function createPost(sets) { const l = mine(); const id = `p${Date.now().toString(36)}`; sampleActivity(id); l.unshift({ id, uid: 'me', day: postWindow().day || today(), at: Date.now(), sets, edited: false, up: 0 }); write('nk_posts', l); bump(); }
 export function editPost(id, sets) { write('nk_posts', mine().map((p) => (p.id === id ? { ...p, sets, edited: true } : p))); bump(); }
 export function deletePost(id) { write('nk_posts', mine().filter((p) => p.id !== id)); bump(); }
 
@@ -200,5 +214,5 @@ export function leaders(period) {
   allPosts().forEach((p) => { if (p.at < from) return; const e = evalPost(p); if (!e.resolved) return; const s = by[p.uid] || (by[p.uid] = { uid: p.uid, resolved: 0, won: 0 }); s.resolved += 1; if (e.won) s.won += 1; });
   return Object.values(by).filter((s) => s.won > 0).sort((a, b) => b.won - a.won || a.resolved - b.resolved).slice(0, 10);
 }
-export function createPostWithText(sets, text) { const l = mine(); const id = `p${Date.now().toString(36)}`; sampleActivity(id); l.unshift({ id, uid: 'me', day: today(), at: Date.now(), sets, text: text || '', edited: false, up: 0 }); write('nk_posts', l); bump(); }
+export function createPostWithText(sets, text) { const l = mine(); const id = `p${Date.now().toString(36)}`; sampleActivity(id); l.unshift({ id, uid: 'me', day: postWindow().day || today(), at: Date.now(), sets, text: text || '', edited: false, up: 0 }); write('nk_posts', l); bump(); }
 export function editPostWithText(id, sets, text) { write('nk_posts', mine().map((p) => (p.id === id ? { ...p, sets, text: text || '', edited: true } : p))); bump(); }

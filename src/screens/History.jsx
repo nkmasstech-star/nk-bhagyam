@@ -1,17 +1,19 @@
 import { BackBar, go, Pen, PenWide, Confetti, Disclaimer } from '../ui.jsx';
 import { fmtLong, dayNum, monShort, inr, istNow, dmy } from '../data/games.js';
-import { predForCached, predForHistory, check3, check4, resultOrSample, powerNK } from '../data/predictions.js';
+import { predForCached, predForHistory, check3, check4, resultOrSample, powerNK, isFinal } from '../data/predictions.js';
 
-const past = (draws) => draws.filter((d) => d.date !== dmy(istNow())).slice(0, 30);
+// finished draws: today counts as soon as its full result is in
+const past = (draws) => draws.filter((d) => d.date !== dmy(istNow()) || isFinal(d)).slice(0, 60);
 const Dg = ({ ch, on, k }) => <span class="dg">{ch}{on && <Pen k={k} />}</span>;
 
-function List({ draws, base, winOf, sub }) {
+function List({ draws, base, winOf, sub, title = 'History Predictions', onlyWins }) {
+  const rows = past(draws).map((d) => ({ d, w: winOf(d) })).filter((x) => !onlyWins || x.w);
   return (
     <div>
-      <BackBar title="History Predictions" />
+      <BackBar title={title} />
       <div class="meta" style="padding:0 20px 12px">{sub}</div>
-      {past(draws).map((d) => {
-        const w = winOf(d);
+      {onlyWins && !rows.length && <div class="empty">No wins yet. Winning days show here after each result.</div>}
+      {rows.map(({ d, w }) => {
         return (
           <button key={d.date} class="li" onClick={() => go(`${base}/${d.date}`)}>
             <div class="d">{dayNum(d.date)}<small>{monShort(d.date)}</small></div>
@@ -103,7 +105,7 @@ export function History3Day({ draws, date }) {
 // ---------- 4 digit (₹5,000 and below) ----------
 export const c4 = (d) => { const r = resultOrSample(d); const p = predForHistory(d, r); return { r, p, hits: check4(p.list4, r) }; };
 export function History4({ draws }) {
-  return <List draws={draws} base="/h4" sub="4 Digit · last 30 days · tap a day to see matches" winOf={(d) => { const { hits } = c4(d); return hits.length ? [...new Set(hits.map((h) => inr(h.amt)))].join(' · ') : null; }} />;
+  return <List draws={draws} base="/h4" title="History Winning Predictions" onlyWins sub="4 Digit · days our numbers matched a prize · tap to see" winOf={(d) => { const { hits } = c4(d); return hits.length ? [...new Set(hits.map((h) => inr(h.amt)))].join(' · ') : null; }} />;
 }
 export function History4Day({ draws, date }) {
   const d = draws.find((x) => x.date === date); if (!d) return <BackBar title="History" />;

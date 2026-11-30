@@ -1,3 +1,4 @@
+import { hasBadWord } from './badwords.js';
 // Comment safety filter (same patterns are enforced again in firestore.rules, so the app can't be bypassed).
 // Blocks: phone numbers, links and chat apps, contact requests, "sure number"/payment scams, and bad words.
 // lottery numbers in groups of four ("1234 5678") are allowed.
@@ -13,8 +14,6 @@ export const BLOCK_WORDS = [
   'hubungi', 'pasti menang', 'nombor pasti', 'nombor tepat', 'wasap',
   '微信', '电报', '包中', '联系我', '私聊', '加我',
   'நிச்சயம் நம்பர்', 'உறுதி நம்பர்', 'கால் பண்ணுங்க', 'வாட்ஸ்அப்', 'டெலிகிராம்',
-  'fuck', 'f*ck', 'bitch', 'bastard', 'asshole', 'motherfucker', 'pukimak', 'babi', 'bodoh', 'sial', 'lancau', 'puki',
-  '他妈的', '傻逼', '操你', 'ommala', 'otha', 'thevidiya', 'punda', 'sunni', 'oombu', 'தேவிடியா', 'ஓத்தா', 'புண்ட',
 ];
 // phone shapes: 012 345 6789, 98-76-543210, 98765 43210, 7+ digits in a row, +country code (4D groups of four pass)
 const PHONE = [/([0-9]{1,3}[ .-]){2,}[0-9]{3,}/, /([0-9]{1,3}[ .-]){4,}[0-9]{1,3}/, /[0-9]{5,6}[ .-]?[0-9]{4,6}/, /[0-9]{7,}/, /\+ ?[0-9]/];
@@ -25,6 +24,7 @@ export function checkComment(text) {
   if (s.length > COMMENT_MAX) return 'Keep it under 200 characters.';
   const low = s.toLowerCase();
   if (PHONE.some((r) => r.test(low))) return 'Phone numbers are not allowed in comments.';
-  if (BLOCK_WORDS.some((w) => low.includes(w))) return 'Links, contact details, payment requests and bad words are not allowed.';
+  if (BLOCK_WORDS.some((w) => low.includes(w))) return 'Links, contact details and payment requests are not allowed.';
+  if (hasBadWord(s)) return 'Please remove the bad word.';
   return '';
 }

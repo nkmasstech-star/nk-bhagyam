@@ -1,13 +1,15 @@
+import { hasBadWord } from '../social/badwords.js';
+import { drawOn } from '../data/results.js';
 import { Tick } from '../social/Tick.jsx';
 import { useState, useEffect } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { TopBar, BackBar, go, toast, useBackClose } from '../ui.jsx';
 import { fmtShort, istNow, dmy, parseDmy, GAMES } from '../data/games.js';
 import { history } from '../data/hist.js';
-export const drawOf = (date) => history().find((d) => d.date === date) || { name: GAMES[parseDmy(date).getDay()].name, code: GAMES[parseDmy(date).getDay()].code };
+export const drawOf = (date) => drawOn(date, history()); // also works for the next draw
 import { Avatar } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
-import { me, allPosts, visible, postedToday, canEdit, canDelete, createPost, editPost, deletePost, addPick, validSets, MAX_SETS, liked, toggleLike, likeCount, savedIds, toggleSave, followingOf, toggleFollow, blockedOf, toggleBlock, hidePost, reportPost, REPORT_REASONS, winStats, evalPost, userInfo, hasNewFollowing, markFollowingSeen, commentsOf, commentCount, addComment, deleteComment, hideComment, checkComment, GROUPS, joinedGroups, toggleGroup, groupPosts, leaders, BOARD, createPostWithText, editPostWithText } from '../social/store.js';
+import { me, allPosts, visible, postedToday, postWindow, canEdit, canDelete, createPost, editPost, deletePost, addPick, validSets, MAX_SETS, liked, toggleLike, likeCount, savedIds, toggleSave, followingOf, toggleFollow, blockedOf, toggleBlock, hidePost, reportPost, REPORT_REASONS, winStats, evalPost, userInfo, hasNewFollowing, markFollowingSeen, commentsOf, commentCount, addComment, deleteComment, hideComment, checkComment, GROUPS, joinedGroups, toggleGroup, groupPosts, leaders, BOARD, createPostWithText, editPostWithText } from '../social/store.js';
 
 export const useSocial = () => { const [, s] = useState(0); useEffect(() => { const f = () => s((n) => n + 1); addEventListener('nk-social', f); return () => removeEventListener('nk-social', f); }, []); };
 
@@ -66,7 +68,7 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow, openComments }) {
       </div>
       {ev.resolved && (ev.won
         ? <div class="qres won">{ev.hits.map((h) => <div key={h.set + h.prize} class="qwl">🎉 <b>{h.set}</b> · {h.prize}</div>)}<small class="vchk">Please verify on the official website and in the official Gazette before claiming.</small></div>
-        : <div class="qres">Did not match the result</div>)}
+        : null)}
       <div class="qfoot">
         <button class={lk ? 'qact on' : 'qact'} aria-pressed={lk} onClick={() => { if (!lk) setPop(Date.now()); toggleLike(p.id); }}><span key={pop} class={pop ? 'heart pop' : 'heart'}><Heart on={lk} />{pop > 0 && <span class="sparks">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} style={`--a:${i * 45}deg`} />)}</span>}</span><span>{likeCount(p)}</span></button>
         <button class="qact" onClick={() => setCmt(true)}><span class="cm-ic">💬</span><span>{commentCount(p.id)}</span></button>
@@ -98,7 +100,7 @@ function Comments({ p, onClose }) {
         <div key={c.id} class="qcmt"><Avatar id={u.avatar} uid={c.uid} size={32} /><div><b>{u.name}</b><span>{c.text}</span></div>
           {c.uid === 'me' ? <button class="ib" aria-label="Delete" onClick={() => deleteComment(p.id, c.id)}>×</button> : <button class="ib" aria-label="Report" onClick={() => { hideComment(c.id); toast('Comment reported'); }}>⋯</button>}
         </div>); }) : <div class="empty">No comments yet.</div>}
-      <div class="qcmt-in"><input class="qinput" maxLength={200} placeholder="Write a comment" value={v} onInput={(e) => { setV(e.currentTarget.value); setErr(''); }} /><button class="qbtn" style="width:auto;padding:0 16px" disabled={!v.trim()} onClick={send}>Send</button></div>
+      <div class="qcmt-in"><input class={hasBadWord(v) ? 'qinput bad' : 'qinput'} maxLength={200} placeholder="Write a comment" value={v} onInput={(e) => { setV(e.currentTarget.value); setErr(''); }} /><button class="qbtn" style="width:auto;padding:0 16px" disabled={!v.trim() || hasBadWord(v)} onClick={send}>Send</button></div>
       {err && <div class="qerr" style="margin-top:8px">{err}</div>}
       <div class="meta" style="font-size:11.5px;margin-top:8px">No phone numbers, links, payment requests or bad words.</div>
     </Sheet>
@@ -109,13 +111,14 @@ export function Composer({ edit, onClose }) {
   const [sets, setSets] = useState(edit ? [...edit.sets] : ['']);
   const [text, setText] = useState(edit ? edit.text || '' : '');
   const [err, setErr] = useState('');
+  const pday = edit ? edit.day : (postWindow().day || dmy(istNow()));
   const setNum = (i, v) => { const s = [...sets]; s[i] = v.replace(/\D/g, '').slice(0, 4); setSets(s); };
   const clean = () => sets.filter((s) => s !== '');
-  const submit = () => { const c = clean(); const e = validSets(c) || (text.trim() ? checkComment(text) : ''); if (e) { setErr(e); return; } if (edit) { editPostWithText(edit.id, c, text.trim()); toast('Post updated'); } else { createPostWithText(c, text.trim()); toast('Prediction posted'); } onClose(); };
+  const submit = () => { if (hasBadWord(text)) return; const c = clean(); const e = validSets(c) || (text.trim() ? checkComment(text) : ''); if (e) { setErr(e); return; } if (edit) { editPostWithText(edit.id, c, text.trim()); toast('Post updated'); } else { createPostWithText(c, text.trim()); toast('Prediction posted'); } onClose(); };
   const saveOnly = () => { const c = clean(); const e = validSets(c); if (e) { setErr(e); return; } addPick(c); toast('Saved to your profile'); onClose(); };
   return (
     <Sheet title={edit ? 'Edit your prediction' : 'Place your prediction'} onClose={onClose}>
-      <div class="qpick-head" style="margin-bottom:10px"><b>{fmtShort(dmy(istNow()))}</b><span class="meta" style="margin-left:auto">{drawOf(dmy(istNow())).name} · {drawOf(dmy(istNow())).code}</span></div>
+      <div class="qpick-head" style="margin-bottom:10px"><b>{fmtShort(pday)}</b><span class="meta" style="margin-left:auto">{drawOf(pday).name} · {drawOf(pday).code}</span></div>
       <div class="meta" style="margin-bottom:6px">Your numbers (up to 4) · 3 digits = last 3 of 1st prize, 4 digits = any prize ₹5,000 to ₹100</div>
       <div class="qnumin">{sets.map((s, i) => (
         <div key={i} class="qnumin-row">
@@ -124,10 +127,10 @@ export function Composer({ edit, onClose }) {
         </div>))}
       </div>
       {sets.length < MAX_SETS && <button class="qchip sm" style="margin-top:8px" onClick={() => setSets([...sets, ''])}>+ Add number</button>}
-      <textarea class="qinput" rows={2} maxLength={200} placeholder="Add a short caption (optional)" value={text} onInput={(e) => setText(e.currentTarget.value)} style="height:auto;padding:10px 12px;margin-top:12px" />
-      <div class="meta" style="font-size:12px;line-height:1.5;margin:12px 0 10px">One post per day. You can edit once, and edit or delete until 1:00 PM (2 hours before the draw).</div>
+      <textarea class={hasBadWord(text) ? 'qinput bad' : 'qinput'} rows={2} maxLength={200} placeholder="Add a short caption (optional)" value={text} onInput={(e) => setText(e.currentTarget.value)} style="height:auto;padding:10px 12px;margin-top:12px" />
+      <div class="meta" style="font-size:12px;line-height:1.5;margin:12px 0 10px">One post per draw. You can edit once, and edit or delete until 1:00 PM on the draw day. Posting closes at 2:00 PM and opens for the next draw after the full result (from 6:00 PM).</div>
       {err && <div class="qerr" role="alert">{err}</div>}
-      <button class="qbtn" onClick={submit}>{edit ? 'Save changes' : 'Post prediction'}</button>
+      <button class="qbtn" disabled={hasBadWord(text)} onClick={submit}>{edit ? 'Save changes' : 'Post prediction'}</button>
       {!edit && <button class="qbtn ghost" style="margin-top:8px" onClick={saveOnly}>Save only for me</button>}
     </Sheet>
   );
@@ -191,7 +194,7 @@ export function Community() {
         {(tab === 'all' || tab === 'following') && list.slice(0, 40).map((p, i) => [<PostCard key={p.id} p={p} onEdit={(x) => setComp({ edit: x })} />, (i + 1) % 5 === 0 ? <div key={'ad' + i} class="ad" style="margin:0 0 10px">Native ad space</div> : null])}
         <div class="meta ctr" style="font-size:12px;margin:6px 0 10px">Sample players for testing. Posts are shared online once the community goes live.</div>
       </div>
-      <Fab onClick={() => (postedToday() ? toast('You have already posted today. See your post in Profile.') : setComp({}))} />
+      <Fab onClick={() => { const w = postWindow(); if (!w.open) { toast(w.msg); return; } if (postedToday()) { toast('You have already posted for this draw. See your post in Profile.'); return; } setComp({}); }} />
       {comp && <Composer edit={comp.edit} onClose={() => setComp(null)} />}
     </div>
   );

@@ -79,3 +79,10 @@ Settings → Notifications: master switch + each of the 8 kinds on/off.
 
 ## Prediction day
 Predictions are for today's draw until 7:30 PM; from 7:30 PM (after today's full result) they switch to the next draw (date, game, draw number).
+
+## Community posting window (one post per draw)
+- Today's draw: posting open until 2:00 PM (1 hour before the draw). Edit once / edit or delete until 1:00 PM on the draw day.
+- 2:00 PM until the full result is in (and at least 6:00 PM): posting closed. Likes, comments and reading still work.
+- From 6:00 PM, once today's full result is in: new posts are for the next draw (date, game, draw number set automatically).
+- Win checks on posts: only wins are shown (number, prize). Nothing is shown when a post did not win.
+- Captions and comments: bad words in English, Tamil, Malayalam and Hindi (native script and English letters) are caught while typing — the box turns red and Post/Send stays disabled.

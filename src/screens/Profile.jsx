@@ -10,7 +10,7 @@ import { Tick } from '../social/Tick.jsx';
 import { KINDS, prefs, setPref, notes, markRead } from '../data/notify.js';
 import { photoOf, setPhoto, removePhoto, photoChangesLeft, PHOTO_MAX_CHANGES } from '../social/photo.js';
 import { PostCard, WinBadge, Composer, useSocial, Fab } from './Community.jsx';
-import { me, userInfo, winStats, followingOf, followersOf, toggleFollow, userPosts, visible, savedPosts, myLucky, myPicks, matchSets, postedToday, renameMe, setAvatar, validName, NAME_EDITS, NAME_MAX, AVATAR_EDITS } from '../social/store.js';
+import { me, userInfo, winStats, followingOf, followersOf, toggleFollow, userPosts, visible, savedPosts, myLucky, myPicks, matchSets, postedToday, postWindow, renameMe, setAvatar, validName, NAME_EDITS, NAME_MAX, AVATAR_EDITS } from '../social/store.js';
 
 function AvatarPicker({ current, onClose, left }) {
   const [th, setTh] = useState(Math.floor(current / 100) % 10);
@@ -41,7 +41,7 @@ function NameSheet({ user, onClose }) {
 const Gear = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
 function Entry({ n, sub, sets, day }) {
   const h = matchSets(sets || [n], day);
-  return <div class="qhit"><span class="n">{n}</span><span style="flex:1;min-width:0"><b>{sub}</b><span class="meta" style="display:block">{h == null ? 'Waiting for the final result' : h.length ? `🎉 Matched ${h.map((x) => x.prize).join(', ')}` : 'Did not match'}</span></span></div>;
+  return <div class="qhit"><span class="n">{n}</span><span style="flex:1;min-width:0"><b>{sub}</b>{h && h.length > 0 && <span class="meta" style="display:block;color:#1E7A3A;font-weight:700">🎉 {h.map((x) => `${x.set} · ${x.prize}`).join(', ')}</span>}</span></div>;
 }
 
 // this month's spending (Spend Tracker), short: ₹850, ₹1.2K, ₹1.5L
@@ -95,7 +95,7 @@ export function Profile({ uid, guest }) {
       </div>
       {picker && <AvatarPicker current={user.avatar} left={AVATAR_EDITS - (user.avatarEdits || 0)} onClose={() => setPicker(false)} />}
       {nameOpen && <NameSheet user={user} onClose={() => setNameOpen(false)} />}
-      {own && <Fab onClick={() => (guest ? setAsk(true) : postedToday() ? toast('You have already posted today. See your post below.') : setComp({}))} />}
+      {own && <Fab onClick={() => { if (guest) { setAsk(true); return; } const w = postWindow(); if (!w.open) { toast(w.msg); return; } if (postedToday()) { toast('You have already posted for this draw. See your post below.'); return; } setComp({}); }} />}
       {comp && <Composer edit={comp.edit} onClose={() => setComp(null)} />}
       {ask && <Sheet title="Sign in to post" onClose={() => setAsk(false)}><div class="meta" style="line-height:1.5;margin-bottom:12px">Posting your numbers needs a Google sign-in, so other players know who posted.</div><button class="gbtn" onClick={() => { setAsk(false); signInGoogle(); }}><G /> Continue with Google</button></Sheet>}
     </div>
