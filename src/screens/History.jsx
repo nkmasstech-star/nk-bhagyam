@@ -39,7 +39,7 @@ function DayHead({ d, res, tags }) {
 // ---------- 3 digit (1st prize) ----------
 // checks every NK prediction of that day (made by the formulas from the draws before it) against its 1st prize
 const mkey = (date) => `${date.slice(6, 10)}-${date.slice(3, 5)}`;
-const c3 = (d) => {
+export const c3 = (d) => {
   const r = resultOrSample(d); const p = predForCached(d.date);
   if (!r.first) return { r, p, c: null }; // only the verified final result is checked
   const c = check3(p, r.first.ticket);
@@ -101,7 +101,7 @@ export function History3Day({ draws, date }) {
 }
 
 // ---------- 4 digit (₹5,000 and below) ----------
-const c4 = (d) => { const r = resultOrSample(d); const p = predForHistory(d, r); return { r, p, hits: check4(p.list4, r) }; };
+export const c4 = (d) => { const r = resultOrSample(d); const p = predForHistory(d, r); return { r, p, hits: check4(p.list4, r) }; };
 export function History4({ draws }) {
   return <List draws={draws} base="/h4" sub="4 Digit · last 30 days · tap a day to see matches" winOf={(d) => { const { hits } = c4(d); return hits.length ? [...new Set(hits.map((h) => inr(h.amt)))].join(' · ') : null; }} />;
 }

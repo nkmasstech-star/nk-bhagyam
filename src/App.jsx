@@ -4,14 +4,16 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { loadDraws, cachedDraws, mergeToday, readResult, allDraws, ensureMonth, ensureAll } from './data/results.js';
 import { TopBar, closeTopPopup, go, APP, IconHome, IconNK, Icon4D, IconUsers, IconUser, Logo, ls } from './ui.jsx';
-import { Community } from './screens/Community.jsx';
+import { Community, PostView } from './screens/Community.jsx';
 import { Home } from './screens/Home.jsx';
 import { Result } from './screens/Result.jsx';
 import { Predictions } from './screens/Predictions.jsx';
 import { ThreeDigit, FourDigit } from './screens/Digits.jsx';
 import { A4Home, A4High, A4Repeated, A4Formats, A4Power } from './screens/A4.jsx';
 import { setHistory } from './data/hist.js';
-import { predForCached, powerNK } from './data/predictions.js';
+import { countOpen, shouldAskRating, rateLater, rateNow } from './data/rate.js';
+import { checkSystemNotes } from './data/sysnotes.js';
+import { predForCached, powerNK, predDay } from './data/predictions.js';
 import { Spend } from './screens/Spend.jsx';
 import { loadResult } from './data/results.js';
 import { hasNewFollowing } from './social/store.js';
@@ -53,7 +55,7 @@ export function App() {
     // work out today's predictions while the phone is idle, so NK / 4D pages open instantly
     // Power Numbers use last month's draws: fetch that one month file when the phone is idle
     idle(() => { const n = istNow(); const pm = new Date(n.getFullYear(), n.getMonth() - 1, 1); ensureMonth(`${pm.getFullYear()}-${String(pm.getMonth() + 1).padStart(2, '0')}`); });
-    idle(() => { try { const td = dmy(istNow()); predForCached(td); powerNK(td.slice(6, 10) + '-' + td.slice(3, 5)); } catch (e) { /* ignore */ } });
+    idle(() => { try { const td = predDay(); predForCached(td); powerNK(td.slice(6, 10) + '-' + td.slice(3, 5)); } catch (e) { /* ignore */ } });
   });
   useEffect(() => { refresh(); }, []);
   // an older month was fetched from GitHub for a page: add its draws
@@ -61,7 +63,7 @@ export function App() {
   // 12:00 AM: the new day's draw card and its predictions appear straight away (checked every 20 s),
   // and from 3 PM today's result keeps being checked in the background until it is verified
   useEffect(() => {
-    let day = dmy(istNow()); let lastV = 0;
+    let day = dmy(istNow()); let lastV = 0; let pd = predDay();
     const id = setInterval(() => {
       const now = dmy(istNow());
       if (now !== day) {
@@ -69,6 +71,9 @@ export function App() {
         setData((d) => { const list = mergeToday(d.draws); setHistory(list); return { ...d, draws: list }; });
         refresh();
       }
+      // 7:30 PM: next draw's predictions appear
+      const p2 = predDay(); if (p2 !== pd) { pd = p2; dispatchEvent(new Event('nk-final')); }
+      setData((d) => { try { checkSystemNotes(d.draws); } catch (e) { /* ignore */ } return d; });
       const m = istMinutes(); const r = readResult(now);
       if (m >= 15 * 60 && m <= 21 * 60 + 30 && !(r && r.verified) && Date.now() - lastV > 60000 && !location.hash.startsWith('#/result/' + now)) {
         lastV = Date.now();
@@ -94,7 +99,7 @@ export function App() {
       const top = ['#/home', '#/nk', '#/4d', '#/community', '#/profile', ''];
       if (!top.includes(location.hash)) history.back();
       else if (location.hash && location.hash !== '#/home') go('/home');
-      else CapApp.exitApp();
+      else setExitStep((x) => (x ? null : 'ask')); // Exit or stay? (then rating, like Q Spot)
     }).then((x) => { h = x; }).catch(() => {});
     return () => h && h.remove();
   }, [menu]);
@@ -103,9 +108,13 @@ export function App() {
 
   // pages that need older days fetch them from GitHub (4D Analytics: every month; Monthly Chart: that month)
   useEffect(() => {
-    if (route.startsWith('/a4')) ensureAll();
+    if (route.startsWith('/a4') || route.startsWith('/freq')) ensureAll(); // all saved history
     if (route.startsWith('/monthly')) { const k = route.split('/')[2]; const n = istNow(); ensureMonth(k || `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`); }
   }, [route]);
+  const [exitStep, setExitStep] = useState(null); // null | 'ask' | 'rate'
+  useEffect(() => { countOpen(); }, []);
+  const reallyExit = () => { setExitStep(null); try { CapApp.exitApp(); } catch (e) { /* web */ } };
+  const onExit = () => { if (shouldAskRating()) setExitStep('rate'); else reallyExit(); };
   const [, setAuthV] = useState(0);
   useEffect(() => { const f = () => setAuthV((n) => n + 1); addEventListener('nk-auth', f); return () => removeEventListener('nk-auth', f); }, []);
   if (splash) return <Splash onDone={() => setSplash(false)} hide={() => { try { SplashScreen.hide({ fadeOutDuration: 0 }); } catch (e) { /* web */ } }} />;
@@ -140,6 +149,7 @@ export function App() {
     case 'community': screen = member ? <Community /> : <><TopBar /><NeedLogin what="Community" /></>; nav = true; break;
     case 'settings': screen = <Settings />; break;
     case 'notifications': screen = <Notifications />; break;
+    case 'post': screen = member ? <PostView id={seg[1]} comments={location.hash.includes('c=1')} /> : <NeedLogin what="Community" />; break;
     case 'legal': screen = <Legal kind={seg[1]} />; break;
     case 'user': screen = member ? <Profile uid={seg[1]} /> : <NeedLogin what="Community" />; break;
     case 'spend': screen = <Spend />; break;
@@ -152,7 +162,7 @@ export function App() {
   const on = tabOn();
   const TABS = ALL_TABS.filter((t) => !t[3] || on[t[3]]);
   // red dots: new prediction not opened yet (4D / NK), new post from someone you follow (Community)
-  const today = dmy(istNow());
+  const today = predDay(); // red dot comes back when the next draw's predictions appear (7:30 PM)
   if (active === '/4d') ls.set('nk_seen_4d', today);
   if (active === '/nk') ls.set('nk_seen_nk', today);
   const dot = { '/4d': ls.get('nk_seen_4d', '') !== today, '/nk': ls.get('nk_seen_nk', '') !== today, '/community': member && active !== '/community' && hasNewFollowing() };
@@ -167,6 +177,27 @@ export function App() {
         </div></nav>
       )}
       {menu && <Menu onClose={() => setMenu(false)} />}
+      {exitStep && (
+        <div class="exit-wrap" role="dialog" aria-modal="true">
+          <div class="exit-scrim" onClick={() => setExitStep(null)} />
+          {exitStep === 'ask' ? (
+            <div class="exit-box">
+              <img src="./logo.png" alt="" width="54" height="54" style="border-radius:14px" />
+              <div class="exit-title">Exit or stay?</div>
+              <div class="meta" style="text-align:center">Do you want to close Malabar Results?</div>
+              <div class="exit-btns"><button class="qbtn ghost" onClick={() => setExitStep(null)}>Stay</button><button class="qbtn" onClick={onExit}>Exit</button></div>
+            </div>
+          ) : (
+            <div class="exit-box">
+              <div class="exit-stars">★★★★★</div>
+              <div class="exit-title">Enjoying Malabar Results?</div>
+              <div class="meta" style="text-align:center;line-height:1.5">A quick rating on Play Store helps us a lot. It takes only a few seconds.</div>
+              <button class="qbtn" style="margin-top:6px" onClick={async () => { await rateNow(); reallyExit(); }}>Rate now</button>
+              <button class="qbtn ghost" onClick={() => { rateLater(); reallyExit(); }}>Later, just exit</button>
+            </div>
+          )}
+        </div>
+      )}
       {msg && <div class="toast">{msg}</div>}
     </div>
   );

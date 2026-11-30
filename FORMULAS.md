@@ -67,3 +67,15 @@ No other notifications. All notification text is in English only (whatever langu
 ## Data on the phone
 - The phone downloads only the last 30 days (data/recent.json). Older days are fetched one month at a time (data/m/YYYY-MM.json) only when a page needs them: an old result from Search date, an older Monthly Chart, 4D Analytics (all months), and last month for Power Numbers.
 - Home shows the last 30 draws as cards.
+
+## Notifications (updated 30 Nov): 4 app messages a day + player activity
+App messages (English only, never mention "entertainment"):
+1. 9:00 AM — "🎯 {Game} {Code} · predictions are ready" / "Today's ABC Board, 3 Digit, BC, 4 Digit and 4D numbers are waiting. Did yesterday's numbers hit? Open and check before the 3 PM draw."
+2. 3:00 PM — "🔴 {Game} {Code} goes live in a few minutes" / "The draw starts at 3:00 PM. Watch every prize come in live and check your numbers the moment they appear."
+3. ~10–15 min after the full result (all checks done) — with wins: "🏆 {Game} {Code} · full result is out — we have wins!" / "Matched today: NK ABC Board, 3 Digit, 4D ₹500 prize. Tap to see…"; without: "✅ {Game} {Code} · full result is updated".
+4. 7:30 PM — "🔮 Predictions for {Next game} {Code} are ready" / "New numbers for {date} are up: ABC Board, 3 Digit, BC, 4 Digit, Box and 4D. Take a look before tomorrow's draw."
+Player activity (push when the app is closed, bell dot + list when open; tap opens the post / comments / profile): likes, comments, new followers, shares.
+Settings → Notifications: master switch + each of the 8 kinds on/off.
+
+## Prediction day
+Predictions are for today's draw until 7:30 PM; from 7:30 PM (after today's full result) they switch to the next draw (date, game, draw number).

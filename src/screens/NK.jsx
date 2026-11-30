@@ -2,8 +2,8 @@ import { useState } from 'preact/hooks';
 import { TopBar, BackBar, Disclaimer, go, ls, Pen } from '../ui.jsx';
 import { Pop } from './Quick.jsx';
 import { fmtShort, istNow, dmy, parseDmy, GAMES } from '../data/games.js';
-import { firstPrizeTail, monthsAvailable } from '../data/results.js';
-import { monthlyAnalysis, powerNK, isFinal } from '../data/predictions.js';
+import { firstPrizeTail, monthsAvailable, drawOn } from '../data/results.js';
+import { monthlyAnalysis, powerNK, isFinal, predDay } from '../data/predictions.js';
 import { IcGrid3, IcBars, IcCal, IcBox, IcVote, IcGift, IcFilter } from './icons2.jsx';
 
 const CARDS = [
@@ -27,7 +27,7 @@ const IcSlot = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const IcBar = () => <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="10" width="4" height="10" rx="1" /><rect x="10" y="4" width="4" height="16" rx="1" /><rect x="16" y="14" width="4" height="6" rx="1" /></svg>;
 // NK tab — same layout as the NK Guessing app: Today Numbers (diamond tiles), quick cards, tools
 export function NKHome({ draws }) {
-  const d = draws.find((x) => x.date === dmy(istNow())) || draws[0];
+  const d = drawOn(predDay(), draws); // next draw from 7:30 PM
   const go2 = (k) => go(k === 'power' ? '/nkpower' : '/p3/' + k);
   return (
     <div>
@@ -75,20 +75,24 @@ function FilterPop({ order, setOrder, onClose }) {
   );
 }
 export function Frequency({ draws }) {
-  const [order, setOrder] = useState(ls.get('nk_fq_order', 'num'));
+  const [order, setOrder] = useState(ls.get('nk_fq_order2', 'high')); // default High to Low
   const [pop, setPop] = useState(false);
   const rows = draws.map(firstOf).filter(Boolean);
   const cols = [0, 1, 2].map((i) => { const c = Array(10).fill(0); rows.forEach((x) => { const t = x.ticket.replace(/\D/g, '').slice(-3); c[+t[i]] += 1; }); return c; });
   const sorted = (c) => { const l = c.map((v, d) => ({ d, v })); if (order === 'high') l.sort((a, b) => b.v - a.v || a.d - b.d); if (order === 'low') l.sort((a, b) => a.v - b.v || a.d - b.d); return l; };
-  const setO = (k) => { setOrder(k); ls.set('nk_fq_order', k); };
+  const setO = (k) => { setOrder(k); ls.set('nk_fq_order2', k); };
+  // top 3 digits in each column (ties: smaller digit first)
+  const top3 = cols.map((c) => c.map((v, d) => ({ d, v })).sort((a, b) => b.v - a.v || a.d - b.d).slice(0, 3).map((x) => x.d));
   return (
     <div>
       <BackBar title="Result Frequency" />
+      <NkBanner />
       <div class="card fqcard">
-        <div class="fqhead"><div><b>Result Frequency</b><small>1st prize analysis · last 3 digits · {rows.length} draws</small></div><button class="fbtn" onClick={() => setPop(true)}><IcFilter />{order === 'num' ? '0–9' : order === 'high' ? 'High' : 'Low'}</button></div>
-        <div class="abc3">{cols.map((c, i) => { const mx = Math.max(...c); return (
-          <div key={i} class="abcol"><div class="abh">{'ABC'[i]}</div>{sorted(c).map((x) => <div key={x.d} class={x.v === mx ? 'abr top' : 'abr'}><b>{x.d}</b><small>{x.v}</small></div>)}</div>
-        ); })}</div>
+        <div class="fqhead"><div><b>Result Frequency</b><small>1st prize analysis · last 3 digits · all {rows.length} draws</small></div><button class="fbtn" onClick={() => setPop(true)}><IcFilter />{order === 'num' ? '0–9' : order === 'high' ? 'High' : 'Low'}</button></div>
+        <div class="fqtop">{[0, 1, 2].map((i) => <div key={i}><span>{'ABC'[i]} Top 3</span><b>{top3[i].join(' ')}</b></div>)}</div>
+        <div class="abc3">{cols.map((c, i) => (
+          <div key={i} class="abcol"><div class="abh">{'ABC'[i]}</div>{sorted(c).map((x) => <div key={x.d} class={top3[i].includes(x.d) ? 'abr top' : 'abr'}><b>{x.d}</b><small>{x.v}</small></div>)}</div>
+        ))}</div>
       </div>
       <div class="sec"><b>1st Prize Results</b><span>Last 10</span></div>
       <div class="card"><div class="fplist">{rows.slice(0, 10).map((r) => <button key={r.date} onClick={() => go('/result/' + r.date)}><span>{fmtShort(r.date)}<small>{r.name} · {r.code}</small></span><b>{r.ticket.slice(0, -3)}<em>{r.ticket.slice(-3)}</em></b></button>)}</div></div>
@@ -174,6 +178,7 @@ export function PowerNK({ draws }) {
   return (
     <div>
       <BackBar title="Power Numbers" />
+      <NkBanner />
       <div class="card"><div class="band up">{MS[now.getMonth()]} {now.getFullYear()} · Power Numbers</div>
         <div class="a4pw">{pw.nums.map((n, i) => <span key={i} class={hits.has(n) ? 'hit' : ''}>{n}{hits.has(n) && <Pen k={i % 3} />}</span>)}</div>
         <div class="meta" style="padding:0 14px 12px;font-size:12px">From {MS[pm - 1]} {py} 1st prizes ({pw.draws} draws) · Top 4: {pw.top.map((x) => x.d).join(' ')} · Mid 3: {pw.mid.map((x) => x.d).join(' ')}. New numbers on the 1st of every month.</div>

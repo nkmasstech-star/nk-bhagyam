@@ -108,15 +108,20 @@ export async function loadDraws() {
 
 // today's draw card exists from 12:00 AM, before the site posts it:
 // game by weekday, draw number = that game's last draw number + 1 per week
-export function mergeToday(list) {
-  const now = istNow(); const today = dmy(now);
-  if (list.length && list[0].date === today) return list;
-  const g = GAMES[now.getDay()];
+// the draw on any date: from the list, or worked out (game by weekday, that game's last number + 1 per week)
+export function drawOn(date, list) {
+  const hit = list.find((x) => x.date === date); if (hit) return hit;
   const tms = (s) => { const [d, m, y] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
-  const last = list.find((x) => x.code.startsWith(g.code + '-'));
+  const g = GAMES[new Date(tms(date)).getDay()];
+  const last = list.find((x) => x.code.startsWith(g.code + '-') && tms(x.date) < tms(date));
   let code = g.code;
-  if (last) { const n = +last.code.split('-')[1]; const wk = Math.max(1, Math.round((tms(today) - tms(last.date)) / 6048e5)); code = `${g.code}-${n + wk}`; }
-  return [{ date: today, name: g.name, code, link: null }, ...list.filter((x) => x.date !== today)];
+  if (last) { const n = +last.code.split('-')[1]; const wk = Math.max(1, Math.round((tms(date) - tms(last.date)) / 6048e5)); code = `${g.code}-${n + wk}`; }
+  return { date, name: g.name, code, link: null };
+}
+export function mergeToday(list) {
+  const today = dmy(istNow());
+  if (list.length && list[0].date === today) return list;
+  return [drawOn(today, list), ...list.filter((x) => x.date !== today)];
 }
 
 // ---------- result page parsing (main source) ----------

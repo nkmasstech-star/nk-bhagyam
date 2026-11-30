@@ -1,10 +1,11 @@
+import { rateNow } from '../data/rate.js';
 import { go, Logo, toast } from '../ui.jsx';
 const ITEMS = [['❓', 'How to use', '/howto'], ['💬', 'FAQ', '/faq'], ['✉️', 'Feedback', '/feedback'], null, ['🔒', 'Privacy Policy', '/legal/privacy'], ['📄', 'Terms of Use', '/legal/terms'], ['ⓘ', 'Disclaimer', '/legal/disclaimer'], ['📤', 'Share the app', 'share'], ['⭐', 'Rate the app', 'rate']];
 export function Menu({ onClose }) {
   const act = (to) => {
     onClose();
     if (to === 'share') { const text = 'Results, analysis and predictions — Malabar Results'; try { if (navigator.share) navigator.share({ text }); else toast('Share opens after launch'); } catch (e) { /* cancelled */ } return; }
-    if (to === 'rate') { toast('Rating opens after launch'); return; }
+    if (to === 'rate') { rateNow(); onClose(); return; }
     go(to);
   };
   return (

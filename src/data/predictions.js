@@ -143,6 +143,18 @@ export function finalResult(draw) {
   return out;
 }
 export const isFinal = (draw) => !!finalResult(draw);
+// which draw the predictions are for: today's draw until 7:30 PM; from 7:30 PM the next day's draw
+// (only once today's full result is in, so the new numbers use it; if there was no draw today, from 7:30 PM too)
+export const PRED_SWITCH = 19 * 60 + 30;
+export function predDay() {
+  const n = new Date(Date.now() + (new Date().getTimezoneOffset() + 330) * 6e4);
+  const today = istToday();
+  if (n.getHours() * 60 + n.getMinutes() < PRED_SWITCH) return today;
+  const r = readResult(today);
+  if (r && r.first && !finalResult({ date: today })) return today; // result still coming in
+  const t = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+  return `${String(t.getDate()).padStart(2, '0')}-${String(t.getMonth() + 1).padStart(2, '0')}-${t.getFullYear()}`;
+}
 export function resultOrSample(draw) { return finalResult(draw) || {}; }
 
 // predictions are the same all day, so work each one out once

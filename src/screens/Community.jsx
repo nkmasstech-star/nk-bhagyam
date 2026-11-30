@@ -1,7 +1,7 @@
 import { Tick } from '../social/Tick.jsx';
 import { useState, useEffect } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { TopBar, go, toast, useBackClose } from '../ui.jsx';
+import { TopBar, BackBar, go, toast, useBackClose } from '../ui.jsx';
 import { fmtShort, istNow, dmy, parseDmy, GAMES } from '../data/games.js';
 import { history } from '../data/hist.js';
 export const drawOf = (date) => history().find((d) => d.date === date) || { name: GAMES[parseDmy(date).getDay()].name, code: GAMES[parseDmy(date).getDay()].code };
@@ -40,12 +40,12 @@ function PostMenu({ p, name, anchor, onClose, onReport }) {
     </div>, document.body);
 }
 
-export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
+export function PostCard({ p, onEdit, hideOwn, hideFollow, openComments }) {
   const u = userInfo(p.uid);
   const own = p.uid === 'me';
   const lk = liked(p.id); const sv = savedIds().includes(p.id); const fl = followingOf().includes(p.uid);
   const ev = evalPost(p); const st = winStats(p.uid);
-  const [menu, setMenu] = useState(null); const [rep, setRep] = useState(false); const [pop, setPop] = useState(0); const [cmt, setCmt] = useState(false);
+  const [menu, setMenu] = useState(null); const [rep, setRep] = useState(false); const [pop, setPop] = useState(0); const [cmt, setCmt] = useState(!!openComments);
   const share = async () => { const text = `${u.name}: ${p.sets.join(' ')} (${drawOf(p.day).name} ${drawOf(p.day).code} · ${fmtShort(p.day)})\nvia Malabar Results`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { /* cancelled */ } };
   const hitSet = new Set(ev.hits.map((h) => h.set));
   return (
@@ -193,6 +193,18 @@ export function Community() {
       </div>
       <Fab onClick={() => (postedToday() ? toast('You have already posted today. See your post in Profile.') : setComp({}))} />
       {comp && <Composer edit={comp.edit} onClose={() => setComp(null)} />}
+    </div>
+  );
+}
+
+// one post (opened from a notification); ?c=1 opens its comments
+export function PostView({ id, comments }) {
+  useSocial();
+  const p = allPosts().find((x) => x.id === id);
+  return (
+    <div>
+      <BackBar title="Post" />
+      <div class="qwrap">{p ? <PostCard p={p} openComments={comments} hideOwn={false} /> : <div class="qpanel"><div class="empty">This post is not available any more.</div></div>}</div>
     </div>
   );
 }

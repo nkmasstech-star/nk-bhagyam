@@ -7,6 +7,7 @@ import { fmtShort, dmy } from '../data/games.js';
 import { Avatar, AVATAR_THEMES } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
 import { Tick } from '../social/Tick.jsx';
+import { KINDS, prefs, setPref, notes, markRead } from '../data/notify.js';
 import { photoOf, setPhoto, removePhoto, photoChangesLeft, PHOTO_MAX_CHANGES } from '../social/photo.js';
 import { PostCard, WinBadge, Composer, useSocial, Fab } from './Community.jsx';
 import { me, userInfo, winStats, followingOf, followersOf, toggleFollow, userPosts, visible, savedPosts, myLucky, myPicks, matchSets, postedToday, renameMe, setAvatar, validName, NAME_EDITS, NAME_MAX, AVATAR_EDITS } from '../social/store.js';
@@ -146,6 +147,7 @@ export function Settings() {
   const tgTab = (k) => { const n = { ...tabs, [k]: !tabs[k] }; setTabs(n); ls.set('nk_tabs', n); window.dispatchEvent(new Event('nk-tabs')); };
   const [picker, setPicker] = useState(false); const [nameOpen, setNameOpen] = useState(false); const [confirmDel, setConfirmDel] = useState(false);
   const [, tick] = useState(0);
+  const [np, setNp] = useState(prefs());
   const [picSheet, setPicSheet] = useState(false); const [busy, setBusy] = useState(false);
   const pickFile = async (e) => {
     const f = e.currentTarget.files && e.currentTarget.files[0]; e.currentTarget.value = '';
@@ -177,7 +179,11 @@ export function Settings() {
         {[['4d', '4D', '4 digit predictions'], ['nk', 'NK', '3 digit guessing, charts and tools'], ['community', 'Community', 'Player posts']].map(([k, l, d]) => <div key={k} class="lr"><span class="li2 tx">{l === 'Community' ? '👥' : l}</span><b>{l}<br /><small>{d}</small></b><button class={tabs[k] ? 'sw on' : 'sw'} aria-label={`Show ${l} tab`} onClick={() => tgTab(k)} /></div>)}
       </div>
       <div class="list">
-        <div class="lr"><span class="li2">🔔</span><b>Notifications<br /><small>Results and predictions alerts</small></b><button class={push ? 'sw on' : 'sw'} onClick={() => tg('nk_push', !push, setPush)} /></div>
+        <div class="lr"><span class="li2">🔔</span><b>Notifications<br /><small>All app and player notifications</small></b><button class={push ? 'sw on' : 'sw'} onClick={() => tg('nk_push', !push, setPush)} /></div>
+        {push && <div class="lr tcol"><b>Choose notifications<br /><small>Keep only the ones you want</small></b></div>}
+        {push && KINDS.map(([k, ic, l, d]) => <div key={k} class="lr"><span class="li2">{ic}</span><b>{l}<br /><small>{d}</small></b><button class={np[k] ? 'sw on' : 'sw'} aria-label={l} onClick={() => { setPref(k, !np[k]); setNp(prefs()); }} /></div>)}
+      </div>
+      <div class="list">
         <div class="lr"><span class="li2">🔊</span><b>Game sounds</b><button class={sound ? 'sw on' : 'sw'} onClick={() => tg('nk_sound', !sound, setSound)} /></div>
       </div>
       <div class="list">
@@ -218,14 +224,25 @@ export function Settings() {
   );
 }
 
-const NOTES = [['🎯', "Today's predictions are ready", 'Samrudhi · 3 Digit and 4 Digit'], ['🔴', 'Live draw starts at 3:00 PM', 'Results update live in the app'], ['🎉', 'Yesterday you had a match', 'See History Predictions']];
+const ICON = Object.fromEntries(KINDS.map(([k, ic]) => [k, ic]));
+const ago = (t) => { const m = Math.round((Date.now() - t) / 6e4); if (m < 1) return 'now'; if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 24) return `${h} h ago`; return `${Math.round(h / 24)} d ago`; };
+// the bell: app messages (results, wins, predictions) and player activity (likes, comments, follows) — tap to open
 export function Notifications() {
-  ls.set('nk_unread', 0);
+  const [, tick] = useState(0);
+  const l = notes();
+  const open = (n) => { markRead(n.id); tick((x) => x + 1); if (n.to) go(n.to); };
   return (
     <div>
       <BackBar title="Notifications" />
-      <div class="list">{NOTES.map(([i, t, s]) => <div key={t} class="lr"><span class="li2">{i}</span><b>{t}<br /><small>{s}</small></b></div>)}</div>
-      <div class="disc">Sample notifications for testing.</div>
+      {l.length > 0 && <div style="display:flex;justify-content:flex-end;padding:0 16px 6px"><button class="plain meta" style="font-weight:700;font-size:12.5px" onClick={() => { markRead(null); tick((x) => x + 1); }}>Mark all as read</button></div>}
+      {l.length ? <div class="list">{l.map((n) => (
+        <button key={n.id} class={n.read ? 'lr nt' : 'lr nt unread'} onClick={() => open(n)}>
+          <span class="li2">{ICON[n.kind] || '🔔'}</span>
+          <b>{n.title.replace(/^[^A-Za-z0-9]+\s/, '')}<br /><small>{n.body}</small><small class="nt-t">{ago(n.at)}</small></b>
+          {!n.read && <i class="nt-dot" />}
+        </button>
+      ))}</div> : <div class="qpanel" style="margin:0 16px"><div class="empty">No notifications yet. Results, wins, new predictions, likes and comments show here.</div></div>}
+      <div class="meta ctr" style="font-size:12px;margin:12px 16px">Choose what you get in Settings → Notifications.</div>
     </div>
   );
 }

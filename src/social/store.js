@@ -2,10 +2,18 @@
 // For now everything is kept on this phone with sample players; it moves to Firebase (shared for all users) later.
 import { istNow, dmy, parseDmy, GAMES, inr } from '../data/games.js';
 import { resultOrSample, finalResult } from '../data/predictions.js';
+import { addNote } from '../data/notify.js';
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
 const bump = () => window.dispatchEvent(new Event('nk-social'));
+// TEST ONLY until Firebase: a few sample players react to your new post so the bell and push flow can be tried
+function sampleActivity(id) {
+  const P = PLAYERS;
+  setTimeout(() => addNote('likes', `${P[0].name} liked your post`, 'Tap to open your post', `/post/${id}`), 12000);
+  setTimeout(() => addNote('comments', `${P[1].name} commented on your post`, '"Nice numbers, all the best!"', `/post/${id}?c=1`), 25000);
+  setTimeout(() => addNote('follows', `${P[2].name} started following you`, 'Tap to see their profile', `/user/${P[2].uid}`), 40000);
+}
 
 export const NAME_EDITS = 3;
 export const AVATAR_EDITS = 3;
@@ -90,7 +98,7 @@ export function validSets(sets) {
   if (new Set(sets).size !== sets.length) return 'Remove repeated numbers.';
   return '';
 }
-export function createPost(sets) { const l = mine(); l.unshift({ id: `p${Date.now().toString(36)}`, uid: 'me', day: today(), at: Date.now(), sets, edited: false, up: 0 }); write('nk_posts', l); bump(); }
+export function createPost(sets) { const l = mine(); const id = `p${Date.now().toString(36)}`; sampleActivity(id); l.unshift({ id, uid: 'me', day: today(), at: Date.now(), sets, edited: false, up: 0 }); write('nk_posts', l); bump(); }
 export function editPost(id, sets) { write('nk_posts', mine().map((p) => (p.id === id ? { ...p, sets, edited: true } : p))); bump(); }
 export function deletePost(id) { write('nk_posts', mine().filter((p) => p.id !== id)); bump(); }
 
@@ -192,5 +200,5 @@ export function leaders(period) {
   allPosts().forEach((p) => { if (p.at < from) return; const e = evalPost(p); if (!e.resolved) return; const s = by[p.uid] || (by[p.uid] = { uid: p.uid, resolved: 0, won: 0 }); s.resolved += 1; if (e.won) s.won += 1; });
   return Object.values(by).filter((s) => s.won > 0).sort((a, b) => b.won - a.won || a.resolved - b.resolved).slice(0, 10);
 }
-export function createPostWithText(sets, text) { const l = mine(); l.unshift({ id: `p${Date.now().toString(36)}`, uid: 'me', day: today(), at: Date.now(), sets, text: text || '', edited: false, up: 0 }); write('nk_posts', l); bump(); }
+export function createPostWithText(sets, text) { const l = mine(); const id = `p${Date.now().toString(36)}`; sampleActivity(id); l.unshift({ id, uid: 'me', day: today(), at: Date.now(), sets, text: text || '', edited: false, up: 0 }); write('nk_posts', l); bump(); }
 export function editPostWithText(id, sets, text) { write('nk_posts', mine().map((p) => (p.id === id ? { ...p, sets, text: text || '', edited: true } : p))); bump(); }

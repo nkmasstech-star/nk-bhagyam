@@ -1,3 +1,5 @@
+import { drawOn } from '../data/results.js';
+import { predDay } from '../data/predictions.js';
 import { useState, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { BackBar, Hero, ls, toast, Disclaimer, useBackClose } from '../ui.jsx';
@@ -53,7 +55,7 @@ function Boxes({ n, t7, onDone, onClose }) {
 }
 
 export function Lucky({ draws, n4 }) {
-  const today = dmy(istNow()); const d = draws.find((x) => x.date === today) || draws[0];
+  const today = dmy(istNow()); const d = drawOn(predDay(), draws);
   const [n, setN] = useState(n4 ? 4 : 3);
   const [num, setNum] = useState(null); const [saved, setSaved] = useState(false); const [playing, setPlaying] = useState(false);
   const [list, setList] = useState(ls.get('nk_lucky', []));
