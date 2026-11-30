@@ -94,4 +94,4 @@ export function PenWide({ k = 0 }) {
 export function Confetti() {
   return [[66, 46, 0, '🎊'], [77, 54, 0.4, '✨'], [88, 44, 0.8, '🎉'], [94, 58, 1.2, '⭐']].map(([x, y, d, e]) => <span key={e} class="cf" style={`left:${x}%;top:${y}px;animation-delay:${d}s`}>{e}</span>);
 }
-export const Disclaimer = ({ children }) => <div class="disc">{children || 'Results are collected from public sources and are not official. Please verify with the official Kerala Government Gazette before claiming any prize.'}</div>;
+export const Disclaimer = ({ children }) => <div class="disc">{children || 'Results are collected from public sources and are not official. Please verify on the official website and in the official Gazette before claiming any prize.'}</div>;

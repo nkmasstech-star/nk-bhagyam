@@ -3,7 +3,7 @@ const ITEMS = [['📊', 'Analysis', '/analytics'], ['🔮', 'All Predictions', '
 export function Menu({ onClose }) {
   const act = (to) => {
     onClose();
-    if (to === 'share') { const text = 'Kerala lottery results, analysis and predictions — Malabar Results'; try { if (navigator.share) navigator.share({ text }); else toast('Share opens after launch'); } catch (e) { /* cancelled */ } return; }
+    if (to === 'share') { const text = 'Results, analysis and predictions — Malabar Results'; try { if (navigator.share) navigator.share({ text }); else toast('Share opens after launch'); } catch (e) { /* cancelled */ } return; }
     if (to === 'rate') { toast('Rating opens after launch'); return; }
     go(to);
   };

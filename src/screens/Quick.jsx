@@ -31,7 +31,7 @@ function Outcome({ o }) {
         <b>Congratulations!</b>
         {o.hits.map((h) => <div key={h.label} class="qprize"><span>{h.label}</span><em>{inr(h.amt)}</em></div>)}
         <span>{o.title} · {fmtLong(o.draw.date)}</span>
-        <small>Please verify with the official Kerala Government Gazette before claiming.</small>
+        <small>Please verify on the official website and in the official Gazette before claiming.</small>
       </div>
     );
   }

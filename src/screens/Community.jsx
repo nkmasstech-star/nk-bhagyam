@@ -65,7 +65,7 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
         <div class="qnums">{p.sets.map((s) => <div key={s} class={hitSet.has(s) ? 'qn hit' : 'qn'}>{s}<small>{s.length} digit</small></div>)}</div>
       </div>
       {ev.resolved && (ev.won
-        ? <div class="qres won">{ev.hits.map((h) => <div key={h.set + h.prize} class="qwl">🎉 <b>{h.set}</b> · {h.prize}</div>)}<small class="vchk">Please check your ticket with the official Kerala lottery result (Kerala Government Gazette) before claiming.</small></div>
+        ? <div class="qres won">{ev.hits.map((h) => <div key={h.set + h.prize} class="qwl">🎉 <b>{h.set}</b> · {h.prize}</div>)}<small class="vchk">Please verify on the official website and in the official Gazette before claiming.</small></div>
         : <div class="qres">Did not match the result</div>)}
       <div class="qfoot">
         <button class={lk ? 'qact on' : 'qact'} aria-pressed={lk} onClick={() => { if (!lk) setPop(Date.now()); toggleLike(p.id); }}><span key={pop} class={pop ? 'heart pop' : 'heart'}><Heart on={lk} />{pop > 0 && <span class="sparks">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} style={`--a:${i * 45}deg`} />)}</span>}</span><span>{likeCount(p)}</span></button>

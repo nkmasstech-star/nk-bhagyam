@@ -24,7 +24,7 @@ const docOf = (html) => new DOMParser().parseFromString(html, 'text/html');
 const clean = (s) => s.replace(/ /g, ' ').replace(/\s+/g, ' ');
 
 // ---------- draw list (home page table of the main source) ----------
-function parseDrawList(html) {
+export function parseDrawList(html) {
   const doc = docOf(html); const seen = new Map();
   doc.querySelectorAll('a[href]').forEach((a) => {
     const m = a.getAttribute('href').match(/\/(\d{4})\/(\d{2})\/([a-z]{2})-?(\d+)[^/]*?(\d{2}-\d{2}-\d{4})\.html/i);
@@ -111,7 +111,7 @@ export function parseMain(html) {
     const sec = cut(new RegExp(lab + ' Prize'), [...next, /Results Loading/, /The prize winners/, /Repeated Draw/, /Kerala Lottery Result Yesterday/]);
     if (!sec) return;
     const want = (sec.match(/drawn\s+(\d+)\s+times/i) || [])[1];
-    const body = sec.replace(/^.*?times\)/i, '');
+    const body = sec.replace(/^.*?times\)/i, '').replace(/(?:Rs\.?|₹)\s*[:.\-]?\s*[\d,]+(?:\/-)?/gi, ' ');
     const list = [...new Set(body.match(/(?<!\d)\d{4}(?!\d)/g) || [])].sort(); // only real 4-digit numbers (typos like 334 or 60333 are dropped)
     out.lower.push({ label: lab, amt: okAmt(amtAfter(sec), LOWER[k][1]), want: want ? +want : null, list });
   });

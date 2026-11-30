@@ -88,7 +88,7 @@ export function Spend() {
         <div class="spcare">
           <b>💙 A note for you</b>
           <p>This record is only for you. If you are losing money most months{lossMonths >= 2 ? ' (you are in loss in ' + lossMonths + ' of the last 3 months)' : ''}, or you are spending money meant for family, food, rent, school fees or loans, please stop or take a long break.</p>
-          <p>A lottery is a game of chance. Nobody can win back losses by buying more tickets. Set a small monthly limit and never borrow to play. If it is hard to stop, talk to someone you trust.</p>
+          <p>Every draw is a game of chance. Nobody can win back losses by buying more tickets. Set a small monthly limit and never borrow to play. If it is hard to stop, talk to someone you trust.</p>
         </div>
 
         <div class="sec" style="padding-left:2px"><b>My entries</b><span>{list.length}</span></div>

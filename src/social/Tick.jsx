@@ -62,7 +62,7 @@ function medalMap() {
 }
 export const medalOf = (uid) => medalMap()[uid] || null;
 const invite = async () => {
-  const text = `I use Malabar Results for Kerala lottery results, analysis and daily predictions. Try it free! (invite from ${me().name})`;
+  const text = `I use Malabar Results for results, analysis and daily predictions. Try it free! (invite from ${me().name})`;
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { /* cancelled */ }
 };
 
