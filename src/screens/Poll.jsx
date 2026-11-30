@@ -2,7 +2,8 @@ import { requestRewarded, NativeAd } from '../ads.jsx';
 import { useState } from 'preact/hooks';
 import { BackBar, Hero, ls, toast, Disclaimer } from '../ui.jsx';
 import { fmtLong, istNow, dmy } from '../data/games.js';
-import { pollOf, castVote } from '../social/store.js';
+import { pollOf, castVote, postWindow } from '../social/store.js';
+import { drawOn } from '../data/results.js';
 import { useSocial } from './Community.jsx';
 import { isMember, signInGoogle } from './Login.jsx';
 
@@ -10,7 +11,6 @@ import { isMember, signInGoogle } from './Login.jsx';
 // (closes one hour before the result). Others' full results are shown after watching an ad.
 // Vote totals are live for everyone (Firebase polls/{date}); signing in is needed to vote.
 const L = ['A', 'B', 'C'];
-const CLOSE = 14 * 60;
 function tally(p) {
   const total = (p && p.n) || 0;
   return { total, cols: [0, 1, 2].map((i) => Array.from({ length: 10 }, (_, d) => ({ d, x: (p && p['c' + i + '_' + d]) || 0 })).map((r) => ({ d: r.d, p: total ? Math.round((r.x / total) * 1000) / 10 : 0 })).sort((a, b) => b.p - a.p || a.d - b.d)) };
@@ -42,9 +42,9 @@ function Full({ date, mine }) {
 
 export function Poll({ draws }) {
   useSocial();
-  const now = istNow(); const today = dmy(now); const mins = now.getHours() * 60 + now.getMinutes();
-  const d = draws.find((x) => x.date === today) || draws[0];
-  const open = mins < CLOSE;
+  // Same window as Community posts: today's draw until 2 PM, then the next draw once today's full result is in (from 6 PM).
+  const w = postWindow(); const open = w.open; const today = open ? w.day : dmy(istNow());
+  const d = drawOn(today, draws);
   const [mine, setMine] = useState(ls.get('nk_vote_' + today, null));
   const [vals, setVals] = useState([null, null, null]);
   const [showMine, setShowMine] = useState(!!mine);
@@ -63,7 +63,7 @@ export function Poll({ draws }) {
       <BackBar title="Voting Numbers" />
       <Hero draw={d} fmt={fmtLong} small />
       <div class="qwrap">
-        <div class="qpollstate"><b>{open ? (mine ? 'Voted ✓' : 'Voting is open') : 'Voting closed at 2:00 PM'}</b><span class="meta">1 vote per day · open until 2:00 PM</span></div>
+        <div class="qpollstate"><b>{open ? (mine ? 'Voted ✓' : `Voting is open · ${d.name} ${d.code}`) : 'Voting closed at 2:00 PM'}</b><span class="meta">{open ? '1 vote per draw · open until 2:00 PM on draw day' : 'Voting for the next draw opens after the full result, from 6:00 PM'}</span></div>
 
         {open && !mine && (
           <div class="qpanel">

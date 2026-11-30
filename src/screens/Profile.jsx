@@ -121,6 +121,7 @@ function UpdateCard() {
       h.remove(); setSt('installing');
     } catch (e) { setSt('new'); setErr(String(e.message || e)); }
   };
+  if (st !== 'new' && st !== 'dl' && st !== 'installing') return null; // only shows when a new build is ready
   const title = { check: 'Checking for update…', new: 'New update ready', ok: 'App is up to date', fail: 'Update check failed', dl: 'Downloading update…', installing: 'Tap "Update" on the next screen' }[st];
   return (
     <div class="upd">
