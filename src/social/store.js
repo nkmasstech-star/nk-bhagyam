@@ -138,3 +138,44 @@ export function winStats(uid) {
 // red dot: a player you follow posted after you last looked at the Following tab
 export const hasNewFollowing = () => { const f = followingOf(); if (!f.length) return false; const seen = read('nk_seen_follow', 0); return allPosts().some((p) => f.includes(p.uid) && p.at > seen && p.at <= Date.now()); };
 export const markFollowingSeen = () => { write('nk_seen_follow', Date.now()); };
+
+// ---------- comments (Q Spot v1.3 rules: safety filter, 30 a day, report hides at 3) ----------
+import { checkComment } from './textguard.js';
+const SAMPLE_CMT = ['Good luck all 👍', 'Nice pick', 'Same number I got', 'Hope this comes today', 'Superb'];
+export const commentsOf = (id) => {
+  const mineC = read('nk_comments', {})[id] || [];
+  let s = parseInt(String(id).replace(/\D/g, '').slice(-4) || '1', 10);
+  const n = s % 3; const base = Array.from({ length: n }, (_, i) => ({ id: `${id}_s${i}`, uid: PLAYERS[(s + i) % PLAYERS.length].uid, text: SAMPLE_CMT[(s + i) % SAMPLE_CMT.length], at: Date.now() - (i + 1) * 36e5, sample: true }));
+  return [...base, ...mineC].filter((c) => !(read('nk_cmt_hidden', []).includes(c.id)));
+};
+export const commentCount = (id) => commentsOf(id).length;
+export function addComment(id, text) {
+  const e = checkComment(text); if (e) return { error: e };
+  const today = new Date().toDateString(); const cnt = read('nk_cmt_day', {}); if ((cnt[today] || 0) >= 30) return { error: 'You can comment 30 times a day.' };
+  const all = read('nk_comments', {}); const l = all[id] || []; l.push({ id: `c${Date.now().toString(36)}`, uid: 'me', text: text.trim(), at: Date.now() }); all[id] = l; write('nk_comments', all);
+  write('nk_cmt_day', { [today]: (cnt[today] || 0) + 1 }); bump(); return {};
+}
+export function deleteComment(postId, cid) { const all = read('nk_comments', {}); all[postId] = (all[postId] || []).filter((c) => c.id !== cid); write('nk_comments', all); bump(); }
+export function hideComment(cid) { const l = read('nk_cmt_hidden', []); l.push(cid); write('nk_cmt_hidden', l); bump(); }
+export { checkComment };
+
+// ---------- groups (sample public groups until online) ----------
+export const GROUPS = [
+  { id: 'g1', name: 'Malabar Winners', about: 'Daily 3 digit and 4 digit picks', members: 214 },
+  { id: 'g2', name: 'Last 3 Digit Club', about: 'Only 1st prize last 3 digits', members: 128 },
+  { id: 'g3', name: 'Kozhikode Friends', about: 'Friends sharing numbers', members: 61 },
+];
+export const joinedGroups = () => read('nk_groups', []);
+export function toggleGroup(id) { const l = joinedGroups(); const i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); write('nk_groups', l); bump(); }
+export const groupPosts = (gid) => { const i = GROUPS.findIndex((g) => g.id === gid); return allPosts().filter((p, k) => p.uid !== 'me' && (k + i) % 3 === 0).slice(0, 20); };
+
+// ---------- leaders (weekly / monthly / all time, by wins) ----------
+export const BOARD = { week: { label: 'This week', days: 7 }, month: { label: 'This month', days: 30 }, all: { label: 'All time', days: 0 } };
+export function leaders(period) {
+  const cfg = BOARD[period] || BOARD.week; const from = cfg.days ? Date.now() - cfg.days * 864e5 : 0;
+  const by = {};
+  allPosts().forEach((p) => { if (p.at < from) return; const e = evalPost(p); if (!e.resolved) return; const s = by[p.uid] || (by[p.uid] = { uid: p.uid, resolved: 0, won: 0 }); s.resolved += 1; if (e.won) s.won += 1; });
+  return Object.values(by).filter((s) => s.won > 0).sort((a, b) => b.won - a.won || a.resolved - b.resolved).slice(0, 10);
+}
+export function createPostWithText(sets, text) { const l = mine(); l.unshift({ id: `p${Date.now().toString(36)}`, uid: 'me', day: today(), at: Date.now(), sets, text: text || '', edited: false, up: 0 }); write('nk_posts', l); bump(); }
+export function editPostWithText(id, sets, text) { write('nk_posts', mine().map((p) => (p.id === id ? { ...p, sets, text: text || '', edited: true } : p))); bump(); }

@@ -6,7 +6,7 @@ import { isMember, signOut, signInGoogle } from './Login.jsx';
 import { fmtShort, dmy } from '../data/games.js';
 import { Avatar, AVATAR_THEMES } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
-import { PostCard, WinBadge, Composer, useSocial } from './Community.jsx';
+import { PostCard, WinBadge, Composer, useSocial, Fab } from './Community.jsx';
 import { me, userInfo, winStats, followingOf, followersOf, toggleFollow, userPosts, visible, savedPosts, myLucky, myPicks, matchSets, postedToday, renameMe, setAvatar, validName, NAME_EDITS, NAME_MAX, AVATAR_EDITS } from '../social/store.js';
 
 function AvatarPicker({ current, onClose, left }) {
@@ -70,21 +70,20 @@ export function Profile({ uid }) {
               <div><b>{st.posts}</b><span>Posts</span></div>
               <div><b>{followersOf(id)}</b><span>Followers</span></div>
               <div><b>{own ? followingOf().length : '—'}</b><span>Following</span></div>
-              <div><b>{st.pct == null ? '—' : `${st.pct}%`}</b><span>Winning</span></div>
             </div>
-            {st.pct == null && <div class="meta" style="font-size:12px;text-align:center">Winning % shows after 4 checked posts. Checked: {st.resolved}</div>}
             {own
               ? <div class="qpf-btns"><button class="qbtn ghost spendbtn" onClick={() => go('/spend')}>💰 Spend Tracker</button><button class="qbtn" onClick={() => (postedToday() ? toast('You have already posted today. See your post below.') : setComp({}))}>Place your prediction</button></div>
               : <button class={fl ? 'qbtn ghost' : 'qbtn'} onClick={() => toggleFollow(id)}>{fl ? 'Following' : 'Follow'}</button>}
           </div>
         </div>
         <div class="qtabs" style="margin:14px 0 8px">{tabs.map(([k, l]) => <button key={k} class={tab === k ? 'qtab on' : 'qtab'} onClick={() => setTab(k)}>{l}</button>)}</div>
-        {tab === 'posts' && <div class="qsec"><h3>Posts</h3><WinBadge stats={st} /></div>}
+        {tab === 'posts' && <div class="qsec"><h3>Posts</h3></div>}
         {body}
         {own && <div class="meta ctr" style="font-size:12px;margin:8px 0">Saved on this phone for now. Google sign-in comes with the online community.</div>}
       </div>
       {picker && <AvatarPicker current={user.avatar} left={AVATAR_EDITS - (user.avatarEdits || 0)} onClose={() => setPicker(false)} />}
       {nameOpen && <NameSheet user={user} onClose={() => setNameOpen(false)} />}
+      {own && <Fab onClick={() => (postedToday() ? toast('You have already posted today. See your post below.') : setComp({}))} />}
       {comp && <Composer edit={comp.edit} onClose={() => setComp(null)} />}
     </div>
   );

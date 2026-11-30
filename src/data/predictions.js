@@ -1,7 +1,7 @@
 // Predictions (sample for now). 3 Digit card values will come from the admin page,
 // 4 Digit (₹5,000 and below) values from the history formula (to be added).
 import { dummyResult } from './dummy.js';
-import { top6For } from './hist.js';
+import { top6For, before, history } from './hist.js';
 
 let seed = 1;
 const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -18,13 +18,61 @@ export function list4For(date) {
   seed = sv; return [...out].sort();
 }
 
+// ---------- Nehru's NK formulas (all automatic, from past 1st prizes) ----------
+const lastN = (d, n) => { const r = resultOrSample(d); return r && r.first ? r.first.ticket.replace(/\D/g, '').slice(-n) : null; };
+// Top 4 / Mid 3 / Low 3 digits from a list of 4-digit tails
+export function splitDigits(tails) {
+  const cnt = Array(10).fill(0); tails.forEach((t) => t.split('').forEach((c) => { cnt[+c] += 1; }));
+  const order = cnt.map((c, d) => ({ d, c })).sort((x, y) => y.c - x.c || x.d - y.d);
+  return { cnt, order, top: order.slice(0, 4), mid: order.slice(4, 7), low: order.slice(7, 10), seven: order.slice(0, 7).map((x) => String(x.d)) };
+}
+// Monthly Analysis: last 30 draws before the given date
+export function monthlyAnalysis(date) {
+  const ds = before(date).slice(0, 30);
+  const tails = ds.map((d) => lastN(d, 4)).filter(Boolean);
+  return { ...splitDigits(tails), draws: tails.length };
+}
+const shuf = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i -= 1) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
 export function predFor(date) {
-  seedOf(date);
-  const cols = [0, 1, 2].map(() => { const s = new Set(); while (s.size < 3) s.add(d1()); return [...s].join(''); });
-  const board = []; while (board.length < 2) { const x = d1(); if (!board.includes(x)) board.push(x); }
-  const box = []; while (box.length < 3) { const x = d1(); if (!box.includes(x)) box.push(x); }
-  const p3 = pick(3, 3);
-  return { cols, board, box: box.join(''), p3, bc: p3.map((x) => x.slice(1)), p4: p3.map((x) => d1() + x), list4: list4For(date) };
+  const sv = seed; seedOf(date + 'nk');
+  const { seven } = monthlyAnalysis(date);
+  const last3 = before(date).slice(0, 3).map((d) => lastN(d, 3)).filter(Boolean);
+  // Board: for each column remove digits seen there in the last 3 draws, then pick 3 at random from what is left of the 7
+  const cols = [0, 1, 2].map((i) => {
+    const seen = new Set(last3.map((t) => t[i]));
+    let pool = seven.filter((x) => !seen.has(x));
+    if (pool.length < 3) pool = [...pool, ...seven.filter((x) => seen.has(x))].slice(0, Math.max(3, pool.length));
+    return shuf(pool).slice(0, 3).join('');
+  });
+  // 3 Digit: one digit from each column, every column digit used once, so the 3 sets never repeat a position
+  const pa = shuf([0, 1, 2]); const pb = shuf([0, 1, 2]); const pc = shuf([0, 1, 2]);
+  const p3 = [0, 1, 2].map((k) => cols[0][pa[k]] + cols[1][pb[k]] + cols[2][pc[k]]);
+  const bc = p3.map((x) => x.slice(1));
+  const p4 = p3.map((x) => x[Math.floor(rnd() * 3)] + x);
+  // All Board: 2 digits repeated most among the 9 board digits; Box: most repeated digits as 3 digits (fill from the board)
+  const all9 = cols.join('').split('');
+  const c9 = {}; all9.forEach((x) => { c9[x] = (c9[x] || 0) + 1; });
+  const ranked = shuf(Object.keys(c9)).sort((x, y) => c9[y] - c9[x]);
+  const board = ranked.slice(0, 2);
+  const rep = ranked.filter((x) => c9[x] > 1).slice(0, 3);
+  const box = [...rep]; for (const x of shuf(all9)) { if (box.length >= 3) break; if (!box.includes(x)) box.push(x); }
+  const out = { cols, board, box: box.join(''), p3, bc, p4, list4: list4For(date) };
+  seed = sv; return out;
+}
+
+// Power Numbers for a month (key 'YYYY-MM'): previous calendar month's 1st prize last 4 digits -> Top 4 + Mid 3 -> 30 random 3-digit numbers
+export function powerNK(key) {
+  const [y, m] = key.split('-').map(Number);
+  const pm = m === 1 ? 12 : m - 1; const py = m === 1 ? y - 1 : y;
+  const suffix = `-${String(pm).padStart(2, '0')}-${py}`;
+  const ds = history().filter((d) => d.date.endsWith(suffix));
+  const tails = ds.map((d) => lastN(d, 4)).filter(Boolean);
+  const sp = splitDigits(tails);
+  const sv = seed; seedOf(key + 'pw');
+  const nums = Array.from({ length: 30 }, () => [0, 1, 2].map(() => sp.seven[Math.floor(rnd() * 7)]).join('')).sort();
+  seed = sv;
+  return { nums, from: `${py}-${String(pm).padStart(2, '0')}`, draws: tails.length, ...sp };
 }
 
 // make some sample history days win so the marks can be seen

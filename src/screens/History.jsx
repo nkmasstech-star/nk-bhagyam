@@ -1,6 +1,6 @@
 import { BackBar, go, Pen, PenWide, Confetti, Disclaimer } from '../ui.jsx';
 import { fmtLong, dayNum, monShort, inr, istNow, dmy } from '../data/games.js';
-import { predForHistory, check3, check4, resultOrSample } from '../data/predictions.js';
+import { predFor, predForHistory, check3, check4, resultOrSample, powerNK } from '../data/predictions.js';
 
 const past = (draws) => draws.filter((d) => d.date !== dmy(istNow())).slice(0, 30);
 const Dg = ({ ch, on, k }) => <span class="dg">{ch}{on && <Pen k={k} />}</span>;
@@ -37,9 +37,35 @@ function DayHead({ d, res, tags }) {
 }
 
 // ---------- 3 digit (1st prize) ----------
-const c3 = (d) => { const r = resultOrSample(d); const p = predForHistory(d, r); return { r, p, c: r.first ? check3(p, r.first.ticket) : null }; };
+// checks every NK prediction of that day (made by the formulas from the draws before it) against its 1st prize
+const mkey = (date) => `${date.slice(6, 10)}-${date.slice(3, 5)}`;
+const c3 = (d) => {
+  const r = resultOrSample(d); const p = predFor(d.date);
+  if (!r.first || (d.date === dmy(istNow()) && !r.complete)) return { r, p, c: null };
+  const c = check3(p, r.first.ticket);
+  c.bc = p.bc.map((x) => ({ x, hit: x === c.res.slice(-2) }));
+  c.power = powerNK(mkey(d.date)).nums.includes(c.res) ? c.res : null;
+  if (c.bc.some((x) => x.hit)) c.tags.push('BC');
+  if (c.power) c.tags.push('Power');
+  c.win = c.tags.length > 0;
+  return { r, p, c };
+};
 export function History3({ draws }) {
-  return <List draws={draws} base="/h3" sub="Last 30 days · tap a day to see matches" winOf={(d) => { const { c } = c3(d); return c && c.win ? c.tags.slice(0, 2).join(' · ') : null; }} />;
+  const wins = draws.filter((d) => d.date !== dmy(istNow()) || (resultOrSample(d) || {}).complete).slice(0, 60).map((d) => ({ d, w: c3(d) })).filter((x) => x.w.c && x.w.c.win);
+  return (
+    <div>
+      <BackBar title="Winnings" />
+      <div class="meta" style="padding:0 20px 12px">Days our NK predictions matched the 1st prize · tap to see</div>
+      {wins.length ? wins.map(({ d, w }) => (
+        <button key={d.date} class="li" onClick={() => go(`/h3/${d.date}`)}>
+          <div class="d">{dayNum(d.date)}<small>{monShort(d.date)}</small></div>
+          <div class="n"><b>{d.name} {d.code}</b><span>{fmtLong(d.date)}</span></div>
+          <span class="wn">🎉 WIN<small>{w.c.tags.slice(0, 3).join(' · ')}</small></span>
+          <span style="color:var(--gold2);font-size:20px">›</span>
+        </button>
+      )) : <div class="empty">No wins yet. Wins show here after each result.</div>}
+    </div>
+  );
 }
 export function History3Day({ draws, date }) {
   const d = draws.find((x) => x.date === date); if (!d) return <BackBar title="History" />;
@@ -65,6 +91,8 @@ export function History3Day({ draws, date }) {
         </div></div>
       )}
       {c.p3.some((x) => x.tag) && <div class="card"><div class="band">3 Digit Predictions</div>{c.p3.map((x, i) => <div key={i} class="pr"><div>{x.x.split('').map((ch, j) => <Dg key={j} ch={ch} on={x.circ.includes(j)} k={j + i} />)}</div>{x.tag ? <span class="tg">{x.tag}</span> : <span class="nm">No match</span>}</div>)}</div>}
+      {c.bc.some((x) => x.hit) && <div class="card"><div class="band">BC Numbers</div>{c.bc.map((x, i) => <div key={i} class="pr"><div>{x.x.split('').map((ch, j) => <Dg key={j} ch={ch} on={x.hit} k={j + i} />)}</div>{x.hit ? <span class="tg">BC</span> : <span class="nm">No match</span>}</div>)}</div>}
+      {c.power && <div class="card"><div class="band">Power Numbers</div><div class="pr"><div>{c.power.split('').map((ch, j) => <Dg key={j} ch={ch} on k={j} />)}</div><span class="tg">POWER</span></div></div>}
       {c.p4.some((x) => x.tag) && <div class="card"><div class="band">4 Digit Predictions</div>{c.p4.map((x, i) => <div key={i} class="pr"><div>{x.x.split('').map((ch, j) => <Dg key={j} ch={ch} on={x.circ.includes(j)} k={j + i} />)}</div>{x.tag ? <span class="tg">{x.tag}</span> : <span class="nm">No match</span>}</div>)}</div>}
       {!c.win && <div class="empty">No match on this day.</div>}
       <Disclaimer>Marked digits matched the 1st prize. For entertainment only.</Disclaimer>

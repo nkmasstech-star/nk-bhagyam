@@ -35,10 +35,10 @@ function Full({ date, mine }) {
       <div class="meta" style="margin:0 2px 10px">{r.total} players voted · sample votes until online voting is live</div>
       <div class="abc3" style="padding:0">{r.cols.map((col, i) => (
         <div key={i} class="abcol"><div class="abh">{L[i]}</div>
-          {col.slice(0, 5).map((x, k) => <div key={x.d} class={'abr' + (k === 0 ? ' top' : '') + (mine && mine[i] === x.d ? ' me' : '')}><b>{x.d}</b><small>{x.p.toFixed(0)}%</small></div>)}
+          {col.slice(0, 5).map((x, k) => <div key={x.d} class={'abr' + (k < 2 ? ' top' : '') + (mine && mine[i] === x.d ? ' me' : '')}><b>{x.d}</b><small>{x.p.toFixed(0)}%</small></div>)}
         </div>
       ))}</div>
-      <div class="meta" style="font-size:12px;margin-top:8px">Top 5 digits most players picked for each place.</div>
+      <div class="meta" style="font-size:12px;margin-top:8px">Top 5 digits most players picked for each place · top 2 highlighted.</div>
     </div>
   );
 }

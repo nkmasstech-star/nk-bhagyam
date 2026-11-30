@@ -23,7 +23,7 @@ import { Analytics } from './screens/Analytics.jsx';
 import { Profile, Settings, Notifications } from './screens/Profile.jsx';
 import { HowTo, Faq, Feedback, Legal } from './screens/Info.jsx';
 import { Menu } from './screens/Menu.jsx';
-import { NKHome, Frequency, Monthly, BoxCreator, Soon } from './screens/NK.jsx';
+import { NKHome, Frequency, Monthly, BoxCreator, PowerNK, Messages, MonthlyAnalysis } from './screens/NK.jsx';
 
 function useRoute() {
   const read = () => location.hash.slice(1) || '/home';
@@ -92,8 +92,9 @@ export function App() {
     case 'box': screen = <BoxCreator />; break;
     case '4d': screen = <FourDigit draws={draws} tab />; nav = true; break;
     case 'p3': screen = <ThreeDigit draws={draws} sec={seg[1]} />; break;
-    case 'nkpower': screen = <Soon title="Power Numbers" text="Power Numbers for NK will appear here. Coming soon." />; break;
-    case 'nkmsg': screen = <Soon title="Message & Points" text="Messages and points will appear here. Coming soon." />; break;
+    case 'nkpower': screen = <PowerNK draws={draws} />; break;
+    case 'nkmsg': screen = <Messages draws={draws} />; break;
+    case 'manalysis': screen = <MonthlyAnalysis draws={draws} />; break;
     case 'p4': screen = <FourDigit draws={draws} />; break;
     case 'h3': screen = seg[1] ? <History3Day draws={draws} date={seg[1]} /> : <History3 draws={draws} />; break;
     case 'h4': screen = seg[1] ? <History4Day draws={draws} date={seg[1]} /> : <History4 draws={draws} />; break;

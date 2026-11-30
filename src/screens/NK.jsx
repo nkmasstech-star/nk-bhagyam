@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
-import { TopBar, BackBar, Disclaimer, go, ls } from '../ui.jsx';
+import { TopBar, BackBar, Disclaimer, go, ls, Pen } from '../ui.jsx';
 import { Pop } from './Quick.jsx';
 import { fmtShort, istNow, dmy, parseDmy, GAMES } from '../data/games.js';
 import { firstPrizeTail } from '../data/results.js';
+import { monthlyAnalysis, powerNK } from '../data/predictions.js';
 import { IcGrid3, IcBars, IcCal, IcBox, IcVote, IcGift, IcFilter } from './icons2.jsx';
 
 const CARDS = [
@@ -49,7 +50,6 @@ export function NKHome({ draws }) {
         <button class="tool" onClick={() => go('/monthly')}><b>MONTHLY<br />CHART</b><IcBars /></button>
         <button class="tool" onClick={() => go('/box')}><b>BOX<br />CREATOR</b><IcList /></button>
       </div>
-      <div class="ad" style="margin-top:16px">Native ad space</div>
     </div>
   );
 }
@@ -117,23 +117,83 @@ function monthRows(draws, key) {
   }
   return out;
 }
+const REG = new Set(GAMES.map((g) => g.code));
+const isBumper = (r) => /bumper/i.test(r.name || '') || !REG.has((r.code || '').split('-')[0]);
 export function Monthly({ draws, month }) {
   const now = istNow(); const cur = mk(now); const key = month || cur;
   const rows = monthRows(draws, key);
   const [y, m] = key.split('-').map(Number);
   const past = []; for (let i = 1; i <= 12; i += 1) { const dt = new Date(now.getFullYear(), now.getMonth() - i, 1); const k = mk(dt); if (draws.some((d) => d.date.endsWith(`-${k.slice(5)}-${k.slice(0, 4)}`))) past.push(k); }
+  const ana = monthlyAnalysis(dmy(addDay(now)));
+  const bumpers = rows.filter((r) => isBumper(r));
   return (
     <div>
       <BackBar title={month ? `${MS[m - 1]} ${y}` : 'Monthly Chart'} />
-      <div class="card"><div class="band up">{MS[m - 1]} {y} · 1st Prize</div>
-        <table class="tbl mtbl"><thead><tr><th>Date</th><th>Draw</th><th>1st Prize</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.date} class={r.f ? '' : 'emp'} onClick={() => r.f && go('/result/' + r.date)}><td>{r.date.slice(0, 5).replace('-', '/')}</td><td>{r.name}<small>{r.code}</small></td><td>{r.f ? <b>{r.f.ticket.slice(0, -4)}<em>{r.f.tail}</em></b> : <span class="dash">—</span>}</td></tr>)}</tbody></table>
+      {!month && <button class="mana" onClick={() => go('/manalysis')}><div><b>Monthly Analysis</b><small>Last {ana.draws} draws · 1st prize last 4 digits</small></div><span class="mtl">{ana.top.map((x) => <i key={x.d}>{x.d}</i>)}</span><em>›</em></button>}
+      <div class="card mcard2"><div class="band up">{MS[m - 1]} {y} · 1st Prize</div>
+        <div class="mgrid">{rows.map((r) => (
+          <button key={r.date} class={'mrow' + (r.f ? '' : ' emp') + (isBumper(r) ? ' bmp' : '')} onClick={() => r.f && go('/result/' + r.date)}>
+            <span class="md">{r.date.slice(0, 2)}</span><span class="mg">{isBumper(r) ? '🎉 ' : ''}{r.code}</span>
+            <span class="mt">{r.f ? <>{r.f.ticket.replace(/\s/g, '').slice(0, -4)}<em>{r.f.tail}</em></> : '—'}</span>
+          </button>
+        ))}</div>
+        {bumpers.length > 0 && <div class="mbump">🎉 Bumper this month: {bumpers.map((b) => `${b.name} (${b.date.slice(0, 5).replace('-', '/')})`).join(', ')}</div>}
       </div>
       {!month && <>
         <div class="sec"><b>Previous Months</b></div>
-        {past.length ? <div class="tiles">{past.map((k) => <button key={k} class="htile mcard" onClick={() => go('/monthly/' + k)}><span class="hti"><IcCal /></span><h3>{MS[+k.slice(5) - 1]}<br /><small>{k.slice(0, 4)}</small></h3></button>)}</div> : <div class="empty">Previous months appear here.</div>}
+        {past.length ? past.map((k) => <button key={k} class="row-link slim" onClick={() => go('/monthly/' + k)}><div><b>{MS[+k.slice(5) - 1]} {k.slice(0, 4)}</b><small>1st prize chart</small></div><span>›</span></button>) : <div class="empty">Previous months appear here.</div>}
       </>}
       <Disclaimer />
+    </div>
+  );
+}
+const addDay = (d) => { const x = new Date(d); x.setDate(x.getDate() + 1); return x; };
+
+// Monthly Analysis: last 30 draws' 1st prize last 4 digits -> Top 4 / Mid 3 / Low 3
+export function MonthlyAnalysis({ draws }) {
+  void draws;
+  const a = monthlyAnalysis(dmy(addDay(istNow())));
+  const Col = ({ t, list, cls }) => <div class={'macol ' + cls}><div class="mah">{t}</div>{list.map((x) => <div key={x.d} class="mad"><b>{x.d}</b><small>{x.c}×</small></div>)}</div>;
+  return (
+    <div>
+      <BackBar title="Monthly Analysis" />
+      <div class="card"><div class="band up">Last {a.draws} draws · 1st prize last 4</div>
+        <div class="ma3"><Col t="TOP" list={a.top} cls="t" /><Col t="MID" list={a.mid} cls="m" /><Col t="LOW" list={a.low} cls="l" /></div>
+      </div>
+      <Disclaimer>Updates after every result. Counts from past results only.</Disclaimer>
+    </div>
+  );
+}
+
+// Power Numbers (NK): this month's 30 numbers from last month's 1st prizes
+export function PowerNK({ draws }) {
+  const now = istNow(); const key = mk(now); const pw = powerNK(key);
+  const hits = new Map(); draws.filter((d) => d.date.endsWith(`-${key.slice(5)}-${key.slice(0, 4)}`)).forEach((d) => { const f = firstOf(d); if (f) { const t = f.ticket.replace(/\D/g, '').slice(-3); if (pw.nums.includes(t) && !hits.has(t)) hits.set(t, d.date); } });
+  const [py, pm] = pw.from.split('-').map(Number);
+  return (
+    <div>
+      <BackBar title="Power Numbers" />
+      <div class="card"><div class="band up">{MS[now.getMonth()]} {now.getFullYear()} · Power Numbers</div>
+        <div class="a4pw">{pw.nums.map((n, i) => <span key={i} class={hits.has(n) ? 'hit' : ''}>{n}{hits.has(n) && <Pen k={i % 3} />}</span>)}</div>
+        <div class="meta" style="padding:0 14px 12px;font-size:12px">From {MS[pm - 1]} {py} 1st prizes ({pw.draws} draws) · Top 4: {pw.top.map((x) => x.d).join(' ')} · Mid 3: {pw.mid.map((x) => x.d).join(' ')}. New numbers on the 1st of every month.</div>
+      </div>
+      <Disclaimer>Last 3 digits of the 1st prize. Circled numbers already came this month. For entertainment only.</Disclaimer>
+    </div>
+  );
+}
+
+// Message & Points: bumper draws of this month (from the monthly chart)
+export function Messages({ draws }) {
+  const now = istNow(); const key = mk(now);
+  const rows = monthRows(draws, key).filter((r) => isBumper(r));
+  return (
+    <div>
+      <BackBar title="Message & Points" />
+      <div class="card"><div class="band up">{MS[now.getMonth()]} {now.getFullYear()} · Bumper draws</div>
+        {rows.length ? rows.map((r) => <div key={r.date} class="msgrow"><span class="qdd"><b>{r.date.slice(0, 2)}</b><small>{MS[+r.date.slice(3, 5) - 1].slice(0, 3)}</small></span><div><b>{r.name}</b><small>{r.code} · {r.f ? `1st prize ${r.f.ticket}` : 'Draw at 2:00 PM'}</small></div></div>)
+          : <div class="empty">No bumper draw this month. Regular draws every day at 3:00 PM.</div>}
+      </div>
+      <Disclaimer>Bumper details are shown from published draw lists. Always check the official notice.</Disclaimer>
     </div>
   );
 }

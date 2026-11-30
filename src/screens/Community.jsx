@@ -6,7 +6,7 @@ import { history } from '../data/hist.js';
 export const drawOf = (date) => history().find((d) => d.date === date) || { name: GAMES[parseDmy(date).getDay()].name, code: GAMES[parseDmy(date).getDay()].code };
 import { Avatar } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
-import { me, allPosts, visible, postedToday, canEdit, canDelete, createPost, editPost, deletePost, addPick, validSets, MAX_SETS, liked, toggleLike, likeCount, savedIds, toggleSave, followingOf, toggleFollow, blockedOf, toggleBlock, hidePost, reportPost, REPORT_REASONS, winStats, evalPost, userInfo, hasNewFollowing, markFollowingSeen } from '../social/store.js';
+import { me, allPosts, visible, postedToday, canEdit, canDelete, createPost, editPost, deletePost, addPick, validSets, MAX_SETS, liked, toggleLike, likeCount, savedIds, toggleSave, followingOf, toggleFollow, blockedOf, toggleBlock, hidePost, reportPost, REPORT_REASONS, winStats, evalPost, userInfo, hasNewFollowing, markFollowingSeen, commentsOf, commentCount, addComment, deleteComment, hideComment, checkComment, GROUPS, joinedGroups, toggleGroup, groupPosts, leaders, BOARD, createPostWithText, editPostWithText } from '../social/store.js';
 
 export const useSocial = () => { const [, s] = useState(0); useEffect(() => { const f = () => s((n) => n + 1); addEventListener('nk-social', f); return () => removeEventListener('nk-social', f); }, []); };
 
@@ -44,7 +44,7 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
   const own = p.uid === 'me';
   const lk = liked(p.id); const sv = savedIds().includes(p.id); const fl = followingOf().includes(p.uid);
   const ev = evalPost(p); const st = winStats(p.uid);
-  const [menu, setMenu] = useState(null); const [rep, setRep] = useState(false);
+  const [menu, setMenu] = useState(null); const [rep, setRep] = useState(false); const [pop, setPop] = useState(0); const [cmt, setCmt] = useState(false);
   const share = async () => { const text = `${u.name}: ${p.sets.join(' ')} (${drawOf(p.day).name} ${drawOf(p.day).code} · ${fmtShort(p.day)})\nvia Malabar Results`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { /* cancelled */ } };
   const hitSet = new Set(ev.hits.map((h) => h.set));
   return (
@@ -53,18 +53,20 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
         <button class="plain" onClick={() => go(own ? '/profile' : `/user/${p.uid}`)} aria-label={u.name}><Avatar id={u.avatar} size={44} /></button>
         <span style="flex:1;min-width:0">
           <button class="plain qname" onClick={() => go(own ? '/profile' : `/user/${p.uid}`)}>{u.name}</button>
-          <span class="meta qsub">{fmtShort(p.day)}{p.edited ? ' · Edited' : ''}<WinBadge stats={st} /></span>
+          <span class="meta qsub">{fmtShort(p.day)}{p.edited ? ' · Edited' : ''}</span>
         </span>
         {!own && <button class="plain qmore" aria-label="More options" onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}>⋯</button>}
         {!own && !hideFollow && <button class={fl ? 'qchip on sm' : 'qchip sm'} onClick={() => toggleFollow(p.uid)}>{fl ? 'Following' : 'Follow'}</button>}
       </div>
+      {p.text && <div class="qtext">{p.text}</div>}
       <div class="qpick">
         <div class="qpick-head"><b>{fmtShort(p.day)}</b><span class="meta" style="margin-left:auto">{drawOf(p.day).name} · {drawOf(p.day).code}</span></div>
         <div class="qnums">{p.sets.map((s) => <div key={s} class={hitSet.has(s) ? 'qn hit' : 'qn'}>{s}<small>{s.length} digit</small></div>)}</div>
       </div>
       {ev.resolved && <div class={ev.won ? 'qres won' : 'qres'}>{ev.won ? `🎉 Matched · ${ev.hits.map((h) => `${h.set} (${h.prize})`).join(', ')}` : 'Did not match the result'}</div>}
       <div class="qfoot">
-        <button class={lk ? 'qact on' : 'qact'} aria-pressed={lk} onClick={() => toggleLike(p.id)}><Heart on={lk} /><span>{likeCount(p)}</span></button>
+        <button class={lk ? 'qact on' : 'qact'} aria-pressed={lk} onClick={() => { if (!lk) setPop(Date.now()); toggleLike(p.id); }}><span key={pop} class={pop ? 'heart pop' : 'heart'}><Heart on={lk} />{pop > 0 && <span class="sparks">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <i key={i} style={`--a:${i * 45}deg`} />)}</span>}</span><span>{likeCount(p)}</span></button>
+        <button class="qact" onClick={() => setCmt(true)}><span class="cm-ic">💬</span><span>{commentCount(p.id)}</span></button>
         <button class="qact" onClick={share}><Share /><span>Share</span></button>
         <button class={sv ? 'qact on' : 'qact'} aria-pressed={sv} onClick={() => toggleSave(p.id)}><Mark on={sv} /><span>{sv ? 'Saved' : 'Save'}</span></button>
       </div>
@@ -77,16 +79,36 @@ export function PostCard({ p, onEdit, hideOwn, hideFollow }) {
       )}
       {menu && <PostMenu p={p} name={u.name} anchor={menu} onClose={() => setMenu(null)} onReport={() => setRep(true)} />}
       {rep && <ReportSheet p={p} onClose={() => setRep(false)} />}
+      {cmt && <Comments p={p} onClose={() => setCmt(false)} />}
     </div>
+  );
+}
+
+function Comments({ p, onClose }) {
+  useSocial();
+  const [v, setV] = useState(''); const [err, setErr] = useState('');
+  const list = commentsOf(p.id);
+  const send = () => { const r = addComment(p.id, v); if (r.error) { setErr(r.error); return; } setV(''); setErr(''); };
+  return (
+    <Sheet title={`Comments · ${list.length}`} onClose={onClose}>
+      {list.length ? list.map((c) => { const u = userInfo(c.uid); return (
+        <div key={c.id} class="qcmt"><Avatar id={u.avatar} size={32} /><div><b>{u.name}</b><span>{c.text}</span></div>
+          {c.uid === 'me' ? <button class="ib" aria-label="Delete" onClick={() => deleteComment(p.id, c.id)}>×</button> : <button class="ib" aria-label="Report" onClick={() => { hideComment(c.id); toast('Comment reported'); }}>⋯</button>}
+        </div>); }) : <div class="empty">No comments yet.</div>}
+      <div class="qcmt-in"><input class="qinput" maxLength={200} placeholder="Write a comment" value={v} onInput={(e) => { setV(e.currentTarget.value); setErr(''); }} /><button class="qbtn" style="width:auto;padding:0 16px" disabled={!v.trim()} onClick={send}>Send</button></div>
+      {err && <div class="qerr" style="margin-top:8px">{err}</div>}
+      <div class="meta" style="font-size:11.5px;margin-top:8px">No phone numbers, links, payment requests or bad words.</div>
+    </Sheet>
   );
 }
 
 export function Composer({ edit, onClose }) {
   const [sets, setSets] = useState(edit ? [...edit.sets] : ['']);
+  const [text, setText] = useState(edit ? edit.text || '' : '');
   const [err, setErr] = useState('');
   const setNum = (i, v) => { const s = [...sets]; s[i] = v.replace(/\D/g, '').slice(0, 4); setSets(s); };
   const clean = () => sets.filter((s) => s !== '');
-  const submit = () => { const c = clean(); const e = validSets(c); if (e) { setErr(e); return; } if (edit) { editPost(edit.id, c); toast('Post updated'); } else { createPost(c); toast('Prediction posted'); } onClose(); };
+  const submit = () => { const c = clean(); const e = validSets(c) || (text.trim() ? checkComment(text) : ''); if (e) { setErr(e); return; } if (edit) { editPostWithText(edit.id, c, text.trim()); toast('Post updated'); } else { createPostWithText(c, text.trim()); toast('Prediction posted'); } onClose(); };
   const saveOnly = () => { const c = clean(); const e = validSets(c); if (e) { setErr(e); return; } addPick(c); toast('Saved to your profile'); onClose(); };
   return (
     <Sheet title={edit ? 'Edit your prediction' : 'Place your prediction'} onClose={onClose}>
@@ -99,6 +121,7 @@ export function Composer({ edit, onClose }) {
         </div>))}
       </div>
       {sets.length < MAX_SETS && <button class="qchip sm" style="margin-top:8px" onClick={() => setSets([...sets, ''])}>+ Add number</button>}
+      <textarea class="qinput" rows={2} maxLength={200} placeholder="Add a short caption (optional)" value={text} onInput={(e) => setText(e.currentTarget.value)} style="height:auto;padding:10px 12px;margin-top:12px" />
       <div class="meta" style="font-size:12px;line-height:1.5;margin:12px 0 10px">One post per day. You can edit once, and edit or delete until 1:00 PM (2 hours before the draw).</div>
       {err && <div class="qerr" role="alert">{err}</div>}
       <button class="qbtn" onClick={submit}>{edit ? 'Save changes' : 'Post prediction'}</button>
@@ -108,6 +131,37 @@ export function Composer({ edit, onClose }) {
 }
 
 export const Fab = ({ onClick }) => createPortal(<button class="qfab" aria-label="Place your prediction" onClick={onClick}>＋</button>, document.body);
+
+function GroupsTab() {
+  useSocial();
+  const [open, setOpen] = useState(null);
+  const j = joinedGroups();
+  if (open) { const g = GROUPS.find((x) => x.id === open); return (
+    <div>
+      <button class="qchip sm" style="margin-bottom:10px" onClick={() => setOpen(null)}>‹ All groups</button>
+      <div class="qpanel"><b style="font-family:Poppins;font-size:17px">👥 {g.name}</b><div class="meta">{g.about} · {g.members + (j.includes(g.id) ? 1 : 0)} members</div><button class={j.includes(g.id) ? 'qbtn ghost' : 'qbtn'} style="margin-top:10px;height:42px" onClick={() => toggleGroup(g.id)}>{j.includes(g.id) ? 'Joined ✓' : 'Join group'}</button></div>
+      {groupPosts(g.id).map((p) => <PostCard key={p.id} p={p} />)}
+    </div>); }
+  return (
+    <div>
+      {GROUPS.map((g) => <button key={g.id} class="qgrp" onClick={() => setOpen(g.id)}><span class="gi">👥</span><div><b>{g.name}</b><small>{g.about} · {g.members + (j.includes(g.id) ? 1 : 0)} members</small></div>{j.includes(g.id) ? <i class="pillj">Joined</i> : <i>›</i>}</button>)}
+      <div class="meta ctr" style="font-size:12px;margin:8px 0">Creating your own group comes with the online community.</div>
+    </div>
+  );
+}
+const MEDAL = ['🥇', '🥈', '🥉', '4', '5', '6', '7', '8', '9', '10'];
+function LeadersTab() {
+  const [per, setPer] = useState('week');
+  const list = leaders(per);
+  return (
+    <div>
+      <div class="qchips">{Object.entries(BOARD).map(([k, b]) => <button key={k} class={per === k ? 'qchip on sm' : 'qchip sm'} onClick={() => setPer(k)}>{b.label}</button>)}</div>
+      {list.length ? list.map((r, i) => { const u = userInfo(r.uid); return (
+        <button key={r.uid} class="qlead" onClick={() => go(r.uid === 'me' ? '/profile' : `/user/${r.uid}`)}><span class="rk">{MEDAL[i]}</span><Avatar id={u.avatar} size={38} /><div><b>{u.name}</b><small>{r.won} win{r.won > 1 ? 's' : ''} · {r.resolved} checked</small></div>{i < 3 && <i>🏆</i>}</button>); })
+        : <div class="qpanel"><div class="empty">No winners yet for this period.</div></div>}
+    </div>
+  );
+}
 
 export function Community() {
   useSocial();
@@ -122,12 +176,16 @@ export function Community() {
       <TopBar />
       <div class="qhead"><h2>Community</h2><span class="meta">Share your predictions</span></div>
       <div class="qtabs" role="tablist">
-        <button class={tab === 'all' ? 'qtab on' : 'qtab'} onClick={() => setTab('all')}>All</button>
+        <button class={tab === 'all' ? 'qtab on' : 'qtab'} onClick={() => setTab('all')}>Feeds</button>
+        <button class={tab === 'groups' ? 'qtab on' : 'qtab'} onClick={() => setTab('groups')}>Groups</button>
         <button class={tab === 'following' ? 'qtab on' : 'qtab'} onClick={() => { setTab('following'); markFollowingSeen(); }}>Following{tab !== 'following' && newF && <i class="tdot" />}</button>
+        <button class={tab === 'leaders' ? 'qtab on' : 'qtab'} onClick={() => setTab('leaders')}>Leaders</button>
       </div>
       <div class="qwrap">
-        {list.length === 0 && <div class="qpanel"><div class="empty">{tab === 'following' ? 'Follow players to see their posts here.' : 'No posts yet.'}</div></div>}
-        {list.slice(0, 40).map((p, i) => [<PostCard key={p.id} p={p} onEdit={(x) => setComp({ edit: x })} />, (i + 1) % 5 === 0 ? <div key={'ad' + i} class="ad" style="margin:0 0 10px">Native ad space</div> : null])}
+        {tab === 'groups' && <GroupsTab />}
+        {tab === 'leaders' && <LeadersTab />}
+        {(tab === 'all' || tab === 'following') && list.length === 0 && <div class="qpanel"><div class="empty">{tab === 'following' ? 'Follow players to see their posts here.' : 'No posts yet.'}</div></div>}
+        {(tab === 'all' || tab === 'following') && list.slice(0, 40).map((p, i) => [<PostCard key={p.id} p={p} onEdit={(x) => setComp({ edit: x })} />, (i + 1) % 5 === 0 ? <div key={'ad' + i} class="ad" style="margin:0 0 10px">Native ad space</div> : null])}
         <div class="meta ctr" style="font-size:12px;margin:6px 0 10px">Sample players for testing. Posts are shared online once the community goes live.</div>
       </div>
       <Fab onClick={() => (postedToday() ? toast('You have already posted today. See your post in Profile.') : setComp({}))} />

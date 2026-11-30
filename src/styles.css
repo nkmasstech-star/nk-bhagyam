@@ -596,3 +596,44 @@ html,body{overflow-x:clip;max-width:100%}
 .tncard.tools{margin:0 12px;padding:8px;gap:8px}.tool{aspect-ratio:auto;padding:10px 4px;gap:6px;border-radius:12px}.tool b{font-size:11px}.tool svg{width:20px;height:20px}
 .dtile .dia{width:68%}
 .dtile.long .dia b{font-size:10.5px;max-width:84px}
+/* single tile page: bigger card */
+.onesec .nkp{padding:18px 14px 22px;gap:12px;margin-top:6px}.onesec .nkd b{font-size:20px}.onesec .nkd span{font-size:15px}.onesec .nkt{font-size:19px;padding:5px 16px}
+.onesec .nkn{padding:10px 18px}.onesec .nkn b{font-size:32px}.onesec .nkn i{font-size:28px}.onesec .w4 .nkn b{font-size:27px}
+.onesec .nkabc .hd,.onesec .nkabc .bd{grid-template-columns:repeat(3,64px)}.onesec .nkabc .hd b{font-size:30px}.onesec .nkabc .bd b{font-size:36px}
+/* bottom bar fixed like Q Spot: same size on every tab */
+.nav-in{width:calc(100% - 32px);max-width:420px;justify-content:space-between;padding:6px}
+.nv,.nv.on,.nv.on.nklogo{flex:1;min-width:0;padding:0;width:auto;transition:background .2s,color .2s}
+.nv span,.nv.on span{display:none!important}
+.nv.on.nklogo{background:transparent!important;box-shadow:none}.nv.on.nklogo .nvlogo{box-shadow:0 0 0 2px var(--red2),0 3px 8px rgba(0,0,0,.25)}
+/* monthly chart compact */
+.mana{display:flex;align-items:center;gap:10px;width:calc(100% - 32px);margin:2px 16px 12px;padding:12px 14px;background:linear-gradient(100deg,var(--dark),var(--red2));color:#fff;border-radius:16px;box-shadow:var(--shadow);text-align:left}
+.mana div{flex:1;display:flex;flex-direction:column}.mana b{font-family:Poppins;font-size:16px}.mana small{font-size:11.5px;opacity:.85}.mana em{font-style:normal;font-size:20px}
+.mtl{display:flex;gap:4px}.mtl i{font-style:normal;width:24px;height:26px;border-radius:7px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-family:Poppins;font-weight:800;font-size:14px}
+.mcard2{padding-bottom:8px}.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:8px 10px}
+.mrow{display:grid;grid-template-columns:22px 44px 1fr;align-items:center;gap:4px;padding:4px 6px;border-radius:8px;background:var(--soft);text-align:left;color:var(--ink);font-size:11.5px}
+.mrow .md{font-weight:800;color:var(--mute)}.mrow .mg{font-size:10px;font-weight:700;color:var(--mute);white-space:nowrap;overflow:hidden}.mrow .mt{font-family:Poppins;font-weight:700;font-size:12px;text-align:right;white-space:nowrap}.mrow .mt em{font-style:normal;color:var(--red2)}
+.mrow.emp{opacity:.55}.mrow.bmp{background:color-mix(in srgb,var(--gold) 35%,var(--card))}
+.mbump{margin:4px 12px 6px;font-size:12px;font-weight:700;color:var(--ink)}
+.row-link.slim{padding:10px 16px}.row-link.slim b{font-size:14.5px}
+.ma3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px}
+.macol{display:flex;flex-direction:column;gap:6px}.mah{text-align:center;font-family:Poppins;font-weight:800;font-size:13px;color:#fff;border-radius:10px;padding:5px 0}
+.macol.t .mah{background:#2FA866}.macol.m .mah{background:#E3A72F}.macol.l .mah{background:#E5484D}
+.mad{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:8px 0;border-radius:10px;background:var(--soft)}.mad b{font-family:Poppins;font-size:22px}.mad small{font-size:11.5px;font-weight:700;color:var(--mute)}
+.msgrow{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}.msgrow div{display:flex;flex-direction:column}.msgrow small{color:var(--mute);font-size:12px}
+/* Q Spot v1.3 style community/profile */
+.qpf-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.qpf-stats div{display:flex;flex-direction:column-reverse;align-items:center}.qpf-stats span{margin-bottom:2px}
+.qpf-name{border:1px solid var(--line);border-radius:12px;padding:4px 14px;background:var(--soft)}
+.qtext{font-size:14px;line-height:1.5;color:var(--ink);white-space:pre-wrap}
+.qfoot{flex-wrap:nowrap;justify-content:space-between}.qact{padding:6px 8px;font-size:12.5px}.qact.on{color:#E5484D}
+.heart{position:relative;display:inline-flex}.heart.pop svg{animation:hpop .5s cubic-bezier(.2,1.8,.4,1)}@keyframes hpop{40%{transform:scale(1.45)}}
+.sparks{position:absolute;inset:0;pointer-events:none}.sparks i{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#E5484D;transform:rotate(var(--a)) translateY(0);animation:spk .6s ease-out forwards}
+@keyframes spk{to{transform:rotate(var(--a)) translateY(-16px);opacity:0}}
+.cm-ic{font-size:16px}
+.qcmt{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.qcmt div{flex:1;display:flex;flex-direction:column}.qcmt b{font-size:13px}.qcmt span{font-size:13.5px}
+.qcmt-in{display:flex;gap:8px;margin-top:12px}
+.qgrp,.qlead{display:flex;align-items:center;gap:12px;width:100%;padding:12px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);text-align:left;color:var(--ink)}
+.qgrp .gi{width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--red2) 14%,var(--card));display:grid;place-items:center;font-size:20px}
+.qgrp div,.qlead div{flex:1;display:flex;flex-direction:column}.qgrp small,.qlead small{color:var(--mute);font-size:12px}.qgrp i,.qlead i{font-style:normal}
+.pillj{font-size:11.5px;font-weight:800;color:#fff;background:var(--red2);padding:3px 9px;border-radius:999px}
+.qlead .rk{width:26px;text-align:center;font-weight:800;font-size:16px}
+.qtabs{gap:2px}.qtab{padding:8px 10px;font-size:13px}
