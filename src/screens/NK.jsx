@@ -35,7 +35,7 @@ export function NKHome({ draws }) {
       <div class="tnwrap">
         <div class="tntabs"><b>TODAY NUMBERS</b><span>{d ? d.date.replace(/-/g, '/') : ''}</span></div>
         <div class="tncard">{TODAY.map(([k, a, b]) => (
-          <button key={k} class="dtile" onClick={() => go2(k)}><span class="dia"><i><b>{a}</b><b>{b}</b></i></span></button>
+          <button key={k} class={k === 'allbox' ? 'dtile long' : 'dtile'} onClick={() => go2(k)}><span class="dia"><i><b>{a}</b><b>{b}</b></i></span></button>
         ))}</div>
       </div>
       <div class="qcards">

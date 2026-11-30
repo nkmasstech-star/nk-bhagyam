@@ -595,3 +595,4 @@ html,body{overflow-x:clip;max-width:100%}
 .qcards{gap:8px;margin:0 12px 12px}.qcard{padding:10px 12px;border-radius:14px}.qcard b{font-size:13px}.qcard svg{width:22px;height:22px}
 .tncard.tools{margin:0 12px;padding:8px;gap:8px}.tool{aspect-ratio:auto;padding:10px 4px;gap:6px;border-radius:12px}.tool b{font-size:11px}.tool svg{width:20px;height:20px}
 .dtile .dia{width:68%}
+.dtile.long .dia b{font-size:10.5px;max-width:84px}
