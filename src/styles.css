@@ -572,3 +572,20 @@ html,body{overflow-x:clip;max-width:100%}
 [data-lang] .nv span{font-size:12px}[data-lang] .htile h3{font-size:14px;line-height:1.3}[data-lang] .hcard{font-size:12.5px}[data-lang] .hcard span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-lang] .qtab,[data-lang] .qchip{font-size:12.5px}[data-lang] .lr b{font-size:14px;line-height:1.35}[data-lang] .sp2-sl,[data-lang] .bt small{letter-spacing:0;text-transform:none}
 [data-lang] .bt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw;display:block}
+/* NK page — NK Guessing style */
+.tnwrap{margin:4px 16px 18px}
+.tntabs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:-1px;position:relative;z-index:1}
+.tntabs b,.tntabs span{background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;padding:9px 8px;text-align:center;font-family:Poppins;font-weight:800;font-size:15px}
+.tntabs b{color:var(--red2)}.tntabs span{color:#E53935}
+.tncard{background:var(--card);border:1px solid var(--line);border-radius:0 0 16px 16px;box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px}
+.dtile{aspect-ratio:1;border-radius:14px;background:var(--dark);display:grid;place-items:center;box-shadow:0 4px 10px rgba(0,0,0,.22);overflow:hidden}
+.dtile .dia{width:70%;aspect-ratio:1;transform:rotate(45deg);background:var(--red2);border:2.5px solid #fff;box-shadow:0 0 10px rgba(255,255,255,.35);display:grid;place-items:center}
+.dtile .dia i{transform:rotate(-45deg);display:flex;flex-direction:column;align-items:center;font-style:normal;line-height:1.05}
+.dtile .dia b{font-family:Poppins;font-weight:800;font-size:10.5px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);text-align:center;max-width:62px}
+.qcards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 16px 18px}
+.qcard{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);text-align:left}
+.qcard b{font-family:Poppins;font-weight:700;font-size:15px;line-height:1.25;color:var(--red2)}.qcard svg{width:30px;height:30px;color:var(--mute);flex:none}
+.tncard.tools{border-radius:16px;margin:0 16px}
+.tool{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.tool b{font-family:Poppins;font-weight:700;font-size:12.5px;line-height:1.2;color:var(--red2);text-align:center}.tool svg{width:28px;height:28px;color:var(--mute)}
+.dtile{background:#111827}.dtile .dia{background:var(--red2)}

@@ -27,27 +27,29 @@ function Poster({ d, children }) {
 const Ttl = ({ children }) => <div class="nkt">{children}</div>;
 const Nums = ({ list, sep = '.' }) => <div class="nkn">{list.map((x, i) => <b key={i}>{x}{i < list.length - 1 ? sep : ''}</b>)}</div>;
 
-export function ThreeDigit({ draws }) {
+const SECS = { '3d': '3 Digit Numbers', board: 'Board Numbers', bc: 'BC Numbers', allbox: 'All Board Box Numbers', '4d': '4 Digit Numbers' };
+export function ThreeDigit({ draws, sec }) {
   const d = todayDraw(draws); const p = predFor(dmy(istNow()));
+  const show = (k) => !sec || sec === k;
   return (
     <div>
-      <BackBar title="3 Digit Guessing" />
+      <BackBar title={sec ? SECS[sec] || '3 Digit Guessing' : '3 Digit Guessing'} />
       <NkBanner />
-      <Poster d={d}>
+      {show('board') && <Poster d={d}>
         <Ttl>ABC Board Guessing</Ttl>
         <div class="nkabc"><div class="hd">{['A', 'B', 'C'].map((x) => <b key={x}>{x}</b>)}</div>
           <div class="bd">{[0, 1, 2].map((r) => p.cols.map((c, i) => <b key={r + '-' + i}>{c[r]}</b>))}</div></div>
-      </Poster>
-      <Poster d={d}>
+      </Poster>}
+      {show('allbox') && <Poster d={d}>
         <Ttl>All Board</Ttl>
         <div class="nkn sm"><b>{p.board[0]}</b><i>--</i><b>{p.board[1]}</b></div>
         <Ttl>Box Number</Ttl>
         <div class="nkn"><b>{p.box}</b></div>
-      </Poster>
-      <NkBanner />
-      <Poster d={d}><Ttl>3 Digit Guessing</Ttl><Nums list={p.p3} /></Poster>
-      <Poster d={d}><Ttl>BC Board Guessing</Ttl><Nums list={p.bc} /></Poster>
-      <Poster d={d}><Ttl>4 Digit Guessing</Ttl><div class="w4"><Nums list={p.p4} /></div></Poster>
+      </Poster>}
+      {!sec && <NkBanner />}
+      {show('3d') && <Poster d={d}><Ttl>3 Digit Guessing</Ttl><Nums list={p.p3} /></Poster>}
+      {show('bc') && <Poster d={d}><Ttl>BC Board Guessing</Ttl><Nums list={p.bc} /></Poster>}
+      {show('4d') && <Poster d={d}><Ttl>4 Digit Guessing</Ttl><div class="w4"><Nums list={p.p4} /></div></Poster>}
       <button class="row-link" onClick={() => go('/h3')}><div><b>History Predictions</b><small>Checked against the 1st prize last 3 &amp; 4 digits</small></div><span>›</span></button>
       <Note><b>Disclaimer</b> · This is a history-based probability suggestion to help you pick the <b>last 3 or 4 digits of the 1st prize</b>. It is <b>not 100% sure</b> and is for <b>entertainment purposes only</b>. We do not promote any online 3 or 4 digit game, betting or gambling. Please do not misuse it.</Note>
     </div>

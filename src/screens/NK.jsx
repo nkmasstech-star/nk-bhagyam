@@ -17,18 +17,45 @@ export const NkBanner = () => <div class="nkban"><img src="./nk-logo.png" alt="N
 export const HubTile = ({ to, Ic, h }) => <button class="htile" onClick={() => go(to)}><span class="hti"><Ic /></span><h3>{h}</h3></button>;
 
 // NK tab: hub of cards
+const TODAY = [['3d', '3 DIGIT', 'NUMBERS'], ['board', 'BOARD', 'NUMBERS'], ['bc', 'BC', 'NUMBERS'], ['power', 'POWER', 'NUMBERS'], ['allbox', 'ALL BOARD BOX', 'NUMBERS'], ['4d', '4 DIGIT', 'NUMBERS']];
+const IcProof = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4l11 5V5L3 10z" /><path d="M14 8a4 4 0 0 1 0 8M6 14l1.5 5h3l-1-4.3" /></svg>;
+const IcMsg = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>;
+const IcWave = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8c2.5-2 5.5 2 8 0s5.5 2 8 0M4 13c2.5-2 5.5 2 8 0s5.5 2 8 0M4 18c2.5-2 5.5 2 8 0s5.5 2 8 0" /></svg>;
+const IcList = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10M4 6h1M4 12h1M4 18h1" /></svg>;
+const IcSlot = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="14" rx="2" /><path d="M6 10h8v4H6zM20 5v8M17 13h3" /><circle cx="20" cy="4" r="1.5" /></svg>;
+const IcBar = () => <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="10" width="4" height="10" rx="1" /><rect x="10" y="4" width="4" height="16" rx="1" /><rect x="16" y="14" width="4" height="6" rx="1" /></svg>;
+// NK tab — same layout as the NK Guessing app: Today Numbers (diamond tiles), quick cards, tools
 export function NKHome({ draws }) {
-  void draws;
+  const d = draws.find((x) => x.date === dmy(istNow())) || draws[0];
+  const go2 = (k) => go(k === 'power' ? '/nkpower' : '/p3/' + k);
   return (
     <div>
       <TopBar />
       <NkBanner />
-      <div class="tiles">
-        {CARDS.map(([to, Ic, h]) => <HubTile key={to} to={to} Ic={Ic} h={h} />)}
+      <div class="tnwrap">
+        <div class="tntabs"><b>TODAY NUMBERS</b><span>{d ? d.date.replace(/-/g, '/') : ''}</span></div>
+        <div class="tncard">{TODAY.map(([k, a, b]) => (
+          <button key={k} class="dtile" onClick={() => go2(k)}><span class="dia"><i><b>{a}</b><b>{b}</b></i></span></button>
+        ))}</div>
+      </div>
+      <div class="qcards">
+        <button class="qcard" onClick={() => go('/poll')}><b>Voting<br />Numbers</b><IcBar /></button>
+        <button class="qcard" onClick={() => go('/lucky')}><b>Lucky Number<br />Generator</b><IcSlot /></button>
+        <button class="qcard" onClick={() => go('/h3')}><b>Winning<br />Proof</b><IcProof /></button>
+        <button class="qcard" onClick={() => go('/nkmsg')}><b>Message &amp;<br />Points</b><IcMsg /></button>
+      </div>
+      <div class="tncard tools">
+        <button class="tool" onClick={() => go('/freq')}><b>RESULT<br />FREQUENCY</b><IcWave /></button>
+        <button class="tool" onClick={() => go('/monthly')}><b>MONTHLY<br />CHART</b><IcBars /></button>
+        <button class="tool" onClick={() => go('/box')}><b>BOX<br />CREATOR</b><IcList /></button>
       </div>
       <div class="ad" style="margin-top:16px">Native ad space</div>
     </div>
   );
+}
+
+export function Soon({ title, text }) {
+  return <div><BackBar title={title} /><div class="needlg"><div class="nl-ic">⏳</div><b>{title}</b><span>{text}</span></div></div>;
 }
 
 // 1st prize of a draw (skips today's draw until its result is complete)
