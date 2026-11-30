@@ -17,9 +17,10 @@ const OUT = 'data/history.json';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' };
 async function get(url, tries = 3) {
-  for (let i = 0; i < tries; i += 1) {
-    try { const r = await fetch(url, { headers: UA }); if (r.ok) return await r.text(); console.log('HTTP', r.status, url); } catch (e) { console.log('ERR', e.message, url); }
-    await sleep(1500 * (i + 1));
+  for (let i = 0; i < tries + 1; i += 1) {
+    let wait = 1500 * (i + 1);
+    try { const r = await fetch(url, { headers: UA }); if (r.ok) return await r.text(); console.log('HTTP', r.status, url); if (r.status === 429) wait = 30000 * (i + 1); } catch (e) { console.log('ERR', e.message, url); }
+    await sleep(wait);
   }
   return null;
 }
@@ -70,9 +71,13 @@ for (const d of [...links.values()].sort((a, b) => (iso(a.date) < iso(b.date) ? 
   if (!r.first || !r.complete) { console.log('not complete yet', d.date, d.code); bad += 1; continue; }
   delete r.source;
   byDate.set(d.date, { date: d.date, name: d.name, code: d.code, ...r });
-  got += 1; await sleep(350);
+  got += 1; await sleep(1200);
 }
 const all = [...byDate.values()].sort((a, b) => (iso(a.date) < iso(b.date) ? 1 : -1));
 fs.writeFileSync(OUT, JSON.stringify(all));
 fs.writeFileSync('data/latest.json', JSON.stringify({ updated: new Date().toISOString(), count: all.length, newest: all[0] && all[0].date, oldest: all.length ? all[all.length - 1].date : null }));
+// days with no saved result (holidays have no draw)
+const have = new Set(all.map((x) => x.date)); const miss = [];
+for (let t = from.getTime(); t <= ist.getTime() - 864e5; t += 864e5) { const d = new Date(t); const k = `${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${d.getUTCFullYear()}`; if (!have.has(k)) miss.push(k + (links.has(k) ? '*' : '')); }
+console.log('missing days (* = link found but not saved):', miss.join(' '));
 console.log(`links ${links.size} · new ${got} · failed ${bad} · saved ${all.length} draws (${all.length ? all[all.length - 1].date : '-'} to ${all[0] ? all[0].date : '-'})`);

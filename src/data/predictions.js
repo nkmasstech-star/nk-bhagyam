@@ -1,6 +1,5 @@
 // Predictions (sample for now). 3 Digit card values will come from the admin page,
 // 4 Digit (₹5,000 and below) values from the history formula (to be added).
-import { dummyResult } from './dummy.js';
 import { readResult } from './results.js';
 import { top6For, before, history } from './hist.js';
 
@@ -129,8 +128,6 @@ let rcDay = '';
 export const clearResCache = () => { RC.clear(); PC.clear(); };
 addEventListener('nk-res', clearResCache);
 const istToday = () => { const n = new Date(Date.now() + (new Date().getTimezoneOffset() + 330) * 6e4); return `${String(n.getDate()).padStart(2, '0')}-${String(n.getMonth() + 1).padStart(2, '0')}-${n.getFullYear()}`; };
-const istMin = () => { const n = new Date(Date.now() + (new Date().getTimezoneOffset() + 330) * 6e4); return n.getHours() * 60 + n.getMinutes(); };
-const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 export function finalResult(draw) {
   const day = istToday();
   if (day !== rcDay) { rcDay = day; clearResCache(); }
@@ -141,9 +138,7 @@ export function finalResult(draw) {
   if (r && r.first) {
     if (r.verified) out = r;
     else if (draw.date !== day && r.complete) out = r; // older days saved before verification existed
-  } else if (draw.date === day) {
-    out = !native() && istMin() >= 16 * 60 ? dummyResult(draw) : null; // web preview only
-  } else out = dummyResult(draw); // sample history until the real history is loaded
+  }
   RC.set(draw.date, out);
   return out;
 }

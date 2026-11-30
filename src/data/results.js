@@ -3,7 +3,6 @@
 // Backup: keralalotteryresultstoday.in (used only when the main source fails).
 // If both fail we show nothing extra – users simply refresh later.
 import { NAME_BY_CODE, GAMES, istNow, dmy } from './games.js';
-import { dummyResult, dummyDraws } from './dummy.js';
 
 const MAIN = 'https://www.keralalotteriesresults.in/';
 const BACKUP = 'https://www.keralalotteryresultstoday.in/';
@@ -39,22 +38,47 @@ export function parseDrawList(html) {
   return [...seen.values()].sort((x, y) => (x.date.split('-').reverse().join('') < y.date.split('-').reverse().join('') ? 1 : -1));
 }
 
+// ---------- real history (last 6 months + every day after), kept in our GitHub repo ----------
+// GitHub updates data/history.json every evening; the phone downloads it only when it changed.
+const RAW = 'https://raw.githubusercontent.com/nkmasstech-star/nk-bhagyam/main/data/';
+const iso = (dmy) => dmy.split('-').reverse().join('');
+const byNewest = (a, b) => (iso(a.date) < iso(b.date) ? 1 : -1);
+export async function syncHistory() {
+  const meta = await (await fetch(RAW + 'latest.json?t=' + Date.now(), { cache: 'no-store' })).json();
+  if (!meta || !meta.updated || store.get('nk_hist_upd') === meta.updated) return false;
+  const list = await (await fetch(RAW + 'history.json?t=' + Date.now(), { cache: 'no-store' })).json();
+  if (!Array.isArray(list) || !list.length) return false;
+  list.forEach((r) => {
+    const k = 'nk_res_' + r.date; const c = store.get(k);
+    if (!(c && c.verified && c.first)) store.set(k, { ...r, source: 'main', complete: true, verified: true, sites: 1 });
+  });
+  store.set('nk_hist_draws', list.map((r) => ({ date: r.date, name: r.name, code: r.code, link: null })));
+  store.set('nk_hist_upd', meta.updated);
+  dispatchEvent(new Event('nk-res'));
+  return true;
+}
+// live list (newest draws with links) + history list, one entry per date, newest first
+function joinDraws(live) {
+  const m = new Map();
+  (store.get('nk_hist_draws') || []).forEach((d) => m.set(d.date, d));
+  (live || []).forEach((d) => m.set(d.date, { ...(m.get(d.date) || {}), ...d }));
+  return [...m.values()].sort(byNewest);
+}
+
 // draw list saved on the phone: shown at once while the fresh list loads
 export function cachedDraws() {
-  const cached = store.get('nk_draws');
-  if (!isNative()) return { draws: mergeToday(dummyDraws(90)), sample: true };
-  if (cached && cached.length) return { draws: mergeToday(cached), sample: false };
-  return null;
+  const list = joinDraws(store.get('nk_draws'));
+  return list.length ? { draws: mergeToday(list), sample: false } : null;
 }
 export async function loadDraws() {
-  const cached = store.get('nk_draws');
-  if (!isNative()) return { draws: mergeToday(dummyDraws(90)), sample: true };
-  try {
-    const list = parseDrawList(await getHtml(MAIN));
-    if (list.length) { store.set('nk_draws', list); return { draws: mergeToday(list), sample: false }; }
-  } catch (e) { /* fall through */ }
-  if (cached) return { draws: mergeToday(cached), sample: false };
-  return { draws: mergeToday(dummyDraws(90)), sample: true };
+  await syncHistory().catch(() => {});
+  if (isNative()) {
+    try {
+      const list = parseDrawList(await getHtml(MAIN));
+      if (list.length) store.set('nk_draws', list);
+    } catch (e) { /* use what we have */ }
+  }
+  return { draws: mergeToday(joinDraws(store.get('nk_draws'))), sample: false };
 }
 
 // today's draw card exists from 12:00 AM, before the site posts it:
@@ -65,7 +89,7 @@ export function mergeToday(list) {
   const g = GAMES[now.getDay()];
   const tms = (s) => { const [d, m, y] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
   const last = list.find((x) => x.code.startsWith(g.code + '-'));
-  let code = dummyDraws(1)[0].code;
+  let code = g.code;
   if (last) { const n = +last.code.split('-')[1]; const wk = Math.max(1, Math.round((tms(today) - tms(last.date)) / 6048e5)); code = `${g.code}-${n + wk}`; }
   return [{ date: today, name: g.name, code, link: null }, ...list.filter((x) => x.date !== today)];
 }
@@ -165,7 +189,7 @@ export async function loadResult(draw) {
   if (cached && cached.verified) return cached;
   const today = draw.date === dmy(istNow());
   if (cached && cached.complete && !today) return cached; // older days are final
-  if (!isNative()) return today ? null : dummyResult(draw);
+  if (!isNative()) return cached || null; // web preview: only saved results
   let main = null;
   try {
     let link = draw.link;
@@ -203,7 +227,8 @@ export function newNumbers(prev, next) {
 // last N draws' 1st-prize last 4 digits (for charts / Lucky boxes); sample data when not available
 export function firstPrizeTail(draws, n = 30) {
   return draws.slice(0, n).map((d) => {
-    const r = readResult(d.date) || dummyResult(d);
+    const r = readResult(d.date);
+    if (!r) return null;
     return r.first ? { date: d.date, code: d.code, name: d.name, ticket: r.first.ticket, tail: r.first.ticket.slice(-4) } : null;
   }).filter(Boolean);
 }
