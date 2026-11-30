@@ -2,7 +2,7 @@
 // At release only the ids below change (real NK Guessing / Malabar AdMob units, personal AdMob account).
 //
 // Where ads show (agreed Nov 30):
-//  Full-screen (interstitial): tap a result card on Home (not today's card), tap the 4D tab, tap any of the 6 NK tiles,
+//  Full-screen (interstitial): tap any result card on Home (today's live card too), tap the 4D tab, tap any of the 6 NK tiles,
 //                              tap Result Frequency. How often they really appear is set in AdMob (frequency capping).
 //  Native (inside the page):   result page (between prize groups), each of the 6 NK tile pages (above the disclaimer),
 //                              Voting page (under the full results), Box Creator, Community feed (one per few posts).
