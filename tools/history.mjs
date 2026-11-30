@@ -75,7 +75,7 @@ for (const d of [...links.values()].sort((a, b) => (iso(a.date) < iso(b.date) ? 
   got += 1; await sleep(1200);
 }
 // 3) days the main site does not have: fill from a news site that prints the full list (onmanorama.com)
-const SLUG = { SM: 'samrudhi', BT: 'bhagyathara', SS: 'sthree-sakthi', DL: 'dhanalekshmi', KN: 'karunya-plus', SK: 'suvarna-keralam', KR: 'karunya' };
+const SLUG = { SM: 'samrudhi', BT: 'bhagyathara', SS: 'sthree-sakthi', DL: ['dhanalekshmi', 'dhanalakshmi'], KN: 'karunya-plus', SK: 'suvarna-keralam', KR: 'karunya' };
 const GW = ['SM', 'BT', 'SS', 'DL', 'KN', 'SK', 'KR'];
 const NAMES = { SM: 'Samrudhi', BT: 'Bhagyathara', SS: 'Sthree Sakthi', DL: 'Dhanalekshmi', KN: 'Karunya Plus', SK: 'Suvarna Keralam', KR: 'Karunya' };
 const WORDS = [['First', '1st'], ['Second', '2nd'], ['Third', '3rd'], ['Fourth', '4th'], ['Fifth', '5th'], ['Sixth', '6th'], ['Seventh', '7th'], ['Eighth', '8th'], ['Ninth', '9th'], ['Tenth', '10th']];
@@ -117,8 +117,8 @@ if (MODE === 'full') {
     let got1 = null; let code = '';
     for (const off of [0, -1, 1]) {
       const n = base - Math.round(near.diff) + off; code = `${g}-${n}`;
-      for (const suf of ['', '0']) {
-        const url = `https://www.onmanorama.com/news/kerala/${yy}/${mm}/${dd}/${SLUG[g]}-${g.toLowerCase()}-${n}-lottery-results-kerala-1-crore-first-prize-list-winners-live${suf}.html`;
+      for (const [sl, suf] of [].concat(SLUG[g]).flatMap((x) => [[x, ''], [x, '0']])) {
+        const url = `https://www.onmanorama.com/news/kerala/${yy}/${mm}/${dd}/${sl}-${g.toLowerCase()}-${n}-lottery-results-kerala-1-crore-first-prize-list-winners-live${suf}.html`;
         const html = await get(url, 1); if (!html) continue;
         const r = parseNews(html); if (r && r.complete) { got1 = r; break; }
       }
