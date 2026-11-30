@@ -1,3 +1,4 @@
+import { withAd, InterstitialHost } from './ads.jsx';
 import { useState, useEffect } from 'preact/hooks';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -173,7 +174,7 @@ export function App() {
       <main class={nav ? 'screen' : 'screen no-nav'}><div key={path} class={nav ? 'page' : 'page push'}>{screen}</div></main>
       {nav && (
         <nav class="nav"><div class="nav-in">
-          {TABS.map(([p, l, Ic]) => <button key={p} class={active === p ? (l === 'NK' ? 'nv on nklogo' : 'nv on') : 'nv'} onClick={() => go(p)} aria-label={l}>{l === 'NK' && active === p ? <img class="nvlogo" src="./nk-logo.png" alt="NK" /> : <Ic />}{l !== 'NK' && l !== '4D' && <span>{l}</span>}{dot[p] && <i class="ndot" />}</button>)}
+          {TABS.map(([p, l, Ic]) => <button key={p} class={active === p ? (l === 'NK' ? 'nv on nklogo' : 'nv on') : 'nv'} onClick={() => (p === '/4d' && active !== '/4d' ? withAd(() => go(p)) : go(p))} aria-label={l}>{l === 'NK' && active === p ? <img class="nvlogo" src="./nk-logo.png" alt="NK" /> : <Ic />}{l !== 'NK' && l !== '4D' && <span>{l}</span>}{dot[p] && <i class="ndot" />}</button>)}
         </div></nav>
       )}
       {menu && <Menu onClose={() => setMenu(false)} />}
@@ -198,6 +199,7 @@ export function App() {
           )}
         </div>
       )}
+      <InterstitialHost />
       {msg && <div class="toast">{msg}</div>}
     </div>
   );

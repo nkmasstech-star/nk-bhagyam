@@ -1,3 +1,4 @@
+import { requestRewarded, NativeAd } from '../ads.jsx';
 import { useState } from 'preact/hooks';
 import { BackBar, Hero, ls, toast, Disclaimer } from '../ui.jsx';
 import { fmtLong, istNow, dmy, parseDmy } from '../data/games.js';
@@ -53,7 +54,7 @@ export function Poll({ draws }) {
   const [full, setFull] = useState(ls.get('nk_vote_ad_' + today, false));
   const ready = vals.every((v) => v != null);
   const vote = () => { if (!ready || mine || !open) return; ls.set('nk_vote_' + today, vals); setMine(vals); setShowMine(true); toast('Your vote is saved'); };
-  const watchAd = () => { toast('Ad finished · full results unlocked'); ls.set('nk_vote_ad_' + today, true); setFull(true); };
+  const watchAd = () => requestRewarded(() => { toast('Full results unlocked'); ls.set('nk_vote_ad_' + today, true); setFull(true); });
   return (
     <div>
       <BackBar title="Voting Numbers" />
@@ -81,6 +82,7 @@ export function Poll({ draws }) {
             )}
           </div>
         )}
+        {(mine || !open) && <NativeAd />}
       </div>
       <Disclaimer>Fun community poll only. It does not decide any result and no win is guaranteed. 18+</Disclaimer>
     </div>

@@ -1,3 +1,4 @@
+import { NativeAd } from '../ads.jsx';
 import { drawOn } from '../data/results.js';
 import { BackBar, TopBar, Hero, Note, go, IconClock } from '../ui.jsx';
 import { fmtLong, fmtShort, istNow, dmy } from '../data/games.js';
@@ -52,6 +53,7 @@ export function ThreeDigit({ draws, sec }) {
       {show('bc') && <Poster d={d}><Ttl>BC Board Guessing</Ttl><Nums list={p.bc} /></Poster>}
       {show('4d') && <Poster d={d}><Ttl>4 Digit Guessing</Ttl><div class="w4"><Nums list={p.p4} /></div></Poster>}
       {!sec && <button class="row-link" onClick={() => go('/h3')}><div><b>Winnings</b><small>Days our predictions matched the 1st prize</small></div><span>›</span></button>}
+      <NativeAd />
       <Note><b>Disclaimer</b> · This is a history-based probability suggestion to help you pick the <b>last 3 or 4 digits of the 1st prize</b>. It is <b>not 100% sure</b> and is for <b>entertainment purposes only</b>. We do not promote any online 3 or 4 digit game, betting or gambling. Please do not misuse it.</Note>
     </div>
   );

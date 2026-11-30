@@ -1,3 +1,4 @@
+import { NativeAd } from '../ads.jsx';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { BackBar, Hero, Disclaimer, IconClock, ls } from '../ui.jsx';
 import { sayNumber, stopVoice } from '../data/voice.js';
@@ -6,7 +7,7 @@ import { QuickFab, QuickCheck } from './Quick.jsx';
 import { fmtLong, inr, istNow, dmy, istMinutes, LIVE_START, LIVE_END, RESULT_AT } from '../data/games.js';
 
 const pad4 = (l) => { const r = l.slice(); while (r.length % 4) r.push(''); return r; };
-const Ad = () => <div class="ad">Native ad space</div>;
+const Ad = () => <NativeAd />;
 
 function Wait() { return <div class="res"><IconClock />Result live at {RESULT_AT}</div>; }
 

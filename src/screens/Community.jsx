@@ -1,3 +1,4 @@
+import { NativeAd, AD_FEED_EVERY } from '../ads.jsx';
 import { hasBadWord } from '../social/badwords.js';
 import { drawOn } from '../data/results.js';
 import { Tick } from '../social/Tick.jsx';
@@ -191,7 +192,7 @@ export function Community() {
         {tab === 'groups' && <GroupsTab />}
         {tab === 'leaders' && <LeadersTab />}
         {(tab === 'all' || tab === 'following') && list.length === 0 && <div class="qpanel"><div class="empty">{tab === 'following' ? 'Follow players to see their posts here.' : 'No posts yet.'}</div></div>}
-        {(tab === 'all' || tab === 'following') && list.slice(0, 40).map((p, i) => [<PostCard key={p.id} p={p} onEdit={(x) => setComp({ edit: x })} />, (i + 1) % 5 === 0 ? <div key={'ad' + i} class="ad" style="margin:0 0 10px">Native ad space</div> : null])}
+        {(tab === 'all' || tab === 'following') && list.slice(0, 40).map((p, i) => [<PostCard key={p.id} p={p} onEdit={(x) => setComp({ edit: x })} />, (i + 1) % AD_FEED_EVERY === 0 ? <NativeAd key={'ad' + i} style="margin:0 0 10px" /> : null])}
         <div class="meta ctr" style="font-size:12px;margin:6px 0 10px">Sample players for testing. Posts are shared online once the community goes live.</div>
       </div>
       <Fab onClick={() => { const w = postWindow(); if (!w.open) { toast(w.msg); return; } if (postedToday()) { toast('You have already posted for this draw. See your post in Profile.'); return; } setComp({}); }} />

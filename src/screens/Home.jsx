@@ -1,3 +1,4 @@
+import { withAd } from '../ads.jsx';
 import { useState } from 'preact/hooks';
 import { TopBar, go, IconSearch, ls } from '../ui.jsx';
 import { fmtLong, istNow, dmy, RESULT_AT, istMinutes, LIVE_START, LIVE_END, parseDmy } from '../data/games.js';
@@ -29,7 +30,7 @@ function Card({ d, k, today }) {
   if (isToday) tag = done ? <span class="tag nw">NEW</span> : m < 15 * 60 + 7 ? <span class="tag td">TODAY</span> : <span class="tag lv">LIVE</span>;
   else if (k === 0) tag = <span class="tag nw">NEW</span>;
   return (
-    <button class="rcard" onClick={() => go('/result/' + d.date)}>
+    <button class="rcard" onClick={() => (d.date === dmy(istNow()) ? go('/result/' + d.date) : withAd(() => go('/result/' + d.date)))}>
       <div class="top"><span class="dchip">{fmtLong(d.date).replace(/^(\w{3})\w*,/, '$1,')}</span>{tag}</div>
       <div class="nm">{d.name}</div>
       <div class="meta"><span class="code">{d.code}</span>{isToday && m < LIVE_START && <span>Live {RESULT_AT}</span>}</div>

@@ -1,3 +1,4 @@
+import { requestRewarded } from '../ads.jsx';
 import { drawOn } from '../data/results.js';
 import { predDay } from '../data/predictions.js';
 import { useState, useRef } from 'preact/hooks';
@@ -65,7 +66,7 @@ export function Lucky({ draws, n4 }) {
   const used = ls.get(key + today, 0); const unlocked = ls.get('nk_ad4_' + today, false);
   const limit = n4 ? (unlocked ? 3 : 1) : 3; const left = Math.max(0, limit - used);
   const needAd = n4 && !unlocked && used >= 1;
-  const watchAd = () => { toast('Ad finished · 2 more sets unlocked'); ls.set('nk_ad4_' + today, true); bump((x) => x + 1); };
+  const watchAd = () => requestRewarded(() => { toast('2 more sets unlocked'); ls.set('nk_ad4_' + today, true); bump((x) => x + 1); });
   const open = () => { if (needAd) { watchAd(); return; } if (left <= 0) { toast(n4 ? 'You have used all 3 sets today. Come back tomorrow.' : 'No free plays left today. Come back tomorrow.'); return; } setPlaying(true); };
   const done = (v) => { ls.set(key + today, used + 1); setPlaying(false); setNum(v); setSaved(false); };
   const save = () => { const l = [{ n: num, g: d ? `${d.name} ${d.code}` : '', at: Date.now() }, ...list].slice(0, 30); ls.set('nk_lucky', l); setList(l); setSaved(true); toast('Saved to your profile'); };

@@ -1,3 +1,4 @@
+import { withAd, NativeAd } from '../ads.jsx';
 import { useState } from 'preact/hooks';
 import { TopBar, BackBar, Disclaimer, go, ls, Pen } from '../ui.jsx';
 import { Pop } from './Quick.jsx';
@@ -28,7 +29,7 @@ const IcBar = () => <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="
 // NK tab — same layout as the NK Guessing app: Today Numbers (diamond tiles), quick cards, tools
 export function NKHome({ draws }) {
   const d = drawOn(predDay(), draws); // next draw from 7:30 PM
-  const go2 = (k) => go(k === 'power' ? '/nkpower' : '/p3/' + k);
+  const go2 = (k) => withAd(() => go(k === 'power' ? '/nkpower' : '/p3/' + k)); // full-screen ad on the 6 tiles
   return (
     <div>
       <TopBar />
@@ -46,7 +47,7 @@ export function NKHome({ draws }) {
         <button class="qcard" onClick={() => go('/nkmsg')}><b>Message &amp;<br />Points</b><IcMsg /></button>
       </div>
       <div class="tncard tools">
-        <button class="tool" onClick={() => go('/freq')}><b>RESULT<br />FREQUENCY</b><IcWave /></button>
+        <button class="tool" onClick={() => withAd(() => go('/freq'))}><b>RESULT<br />FREQUENCY</b><IcWave /></button>
         <button class="tool" onClick={() => go('/monthly')}><b>MONTHLY<br />CHART</b><IcBars /></button>
         <button class="tool" onClick={() => go('/box')}><b>BOX<br />CREATOR</b><IcList /></button>
       </div>
@@ -183,6 +184,7 @@ export function PowerNK({ draws }) {
         <div class="a4pw">{pw.nums.map((n, i) => <span key={i} class={hits.has(n) ? 'hit' : ''}>{n}{hits.has(n) && <Pen k={i % 3} />}</span>)}</div>
         <div class="meta" style="padding:0 14px 12px;font-size:12px">From {MS[pm - 1]} {py} 1st prizes ({pw.draws} draws) · Top 4: {pw.top.map((x) => x.d).join(' ')} · Mid 3: {pw.mid.map((x) => x.d).join(' ')}. New numbers on the 1st of every month.</div>
       </div>
+      <NativeAd />
       <Disclaimer>Last 3 digits of the 1st prize. Circled numbers already came this month. For entertainment only.</Disclaimer>
     </div>
   );
@@ -225,6 +227,7 @@ export function BoxCreator() {
         </div>
         {out && out.length > 0 && <div class="card" style="margin:0 0 14px"><div class="band up">{out.length} numbers</div><div class="grid">{out.map((n) => <span key={n}>{n}</span>)}</div></div>}
       </div>
+      <NativeAd />
       <Disclaimer>A box lists every order of your digits. For fun only.</Disclaimer>
     </div>
   );

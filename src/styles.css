@@ -709,3 +709,15 @@ html,body{overflow-x:clip;max-width:100%}
 .tnhead span{font-size:12px;font-weight:600;opacity:.92}
 .tnhead+.tncard{border-top-left-radius:0;border-top-right-radius:0}
 .qinput.bad{border-color:#E5484D!important;box-shadow:0 0 0 2px rgba(229,72,77,.18);color:#C62828}
+/* ---- ads ---- */
+.ad-wrap{position:fixed;inset:0;z-index:450;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:24px}
+.ad-box{width:100%;max-width:340px;background:var(--card);border-radius:24px;padding:18px;text-align:center}
+.ad-tag{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mute);font-size:11px;font-weight:700}
+.ad-body{margin:14px 0 18px;height:120px;border-radius:16px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--mute);font-size:14px}
+.nad-slot{margin:12px 0;border-radius:20px}.nad-slot:not(.on){margin:0}
+.nad{display:flex;flex-direction:column;gap:10px;padding:14px;margin:12px 0;border-radius:20px;background:var(--card);border:1px dashed var(--line);box-sizing:border-box}
+.nad-head{display:flex;align-items:center;gap:10px}.nad-head b{display:block;font-size:15px}.nad-head small{color:var(--mute);font-size:12px}
+.nad-head em{font-style:normal;font-weight:700;font-size:10.5px;background:var(--red2);color:#fff;padding:1px 5px;border-radius:5px;margin-right:4px}
+.nad-ic{width:42px;height:42px;border-radius:50%;background:var(--soft);flex:none}
+.nad-media{flex:1;border-radius:14px;background:var(--soft)}
+.nad-cta{height:40px;border-radius:12px;background:var(--red2);color:#fff;display:grid;place-items:center;font-weight:700}
