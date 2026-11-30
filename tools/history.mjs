@@ -35,6 +35,14 @@ const links = new Map();
 const add = (list) => list.forEach((d) => { if (iso(d.date) >= fromKey && !links.has(d.date)) links.set(d.date, d); });
 const home = await get(BASE + '/'); if (home) add(parseDrawList(home));
 console.log('home links:', links.size);
+if (MODE !== 'full') {
+  // daily: this month's archive page + newest feed entries
+  const ym = `${ist.getUTCFullYear()}/${String(ist.getUTCMonth() + 1).padStart(2, '0')}`;
+  const html = await get(`${BASE}/${ym}/`); if (html) add(parseDrawList(html));
+  const j = await get(`${BASE}/feeds/posts/summary?alt=json&max-results=40`);
+  try { const entries = JSON.parse(j).feed.entry || []; add(parseDrawList(`<table>${entries.map((e) => (e.link || []).filter((l) => l.rel === 'alternate').map((l) => `<a href="${l.href}">${(e.title && e.title.$t) || ''}</a>`).join('')).join('')}</table>`)); } catch (e) { /* ignore */ }
+  console.log('daily links:', links.size);
+}
 if (MODE === 'full') {
   for (let m = 0; m <= Math.ceil(DAYS / 30) + 1; m += 1) {
     const d = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - m, 1));
@@ -101,9 +109,12 @@ function parseNews(html) {
     if (list.length) out.lower.push({ label: WORDS[k][1], amt: amt >= 50 ? amt : DEF[WORDS[k][1]], want: want || null, list: list.sort() });
   }
   if (out.lower.length < 6) out.complete = false;
+  // fixed counts for the 4th to 7th prizes: if a page repeats or mixes numbers, do not use it
+  const STD = { '4th': 19, '5th': 6, '6th': 25, '7th': 76 };
+  out.lower.forEach((p) => { if (STD[p.label] && p.list.length !== STD[p.label]) out.complete = false; });
   return out;
 }
-if (MODE === 'full') {
+{
   const saved = [...byDate.values()];
   let filled = 0;
   for (let t = from.getTime(); t <= ist.getTime() - 864e5; t += 864e5) {
@@ -115,7 +126,14 @@ if (MODE === 'full') {
     if (!near) continue;
     const base = +near.x.code.split('-')[1];
     let got1 = null; let code = '';
-    for (const off of [0, -1, 1]) {
+    const EXTRA = {
+      '15-07-2026': ['DL-61', 'https://www.onmanorama.com/news/kerala/2026/07/15/kerala-lottery-dhanalekshmi-dl-61-result-today-15-07-2026-1-cr-first-prize-for-dh-259202-check-complete-list.html'],
+      '22-07-2026': ['DL-62', 'https://www.onmanorama.com/news/kerala/2026/07/22/kerala-lottery-results-dhnanaleksmi-dl-62-1-crore-prize-complete-list-22-07-2026-check-live.html'],
+      '12-08-2026': ['DL-65', 'https://www.onmanorama.com/news/kerala/2026/08/12/kerala-lottery-results-dhanalekshmi-dl-65-1-crore-prize-complete-list-12-08-2026-check-live.html'],
+      '19-08-2026': ['DL-66', 'https://www.onmanorama.com/news/kerala/2026/08/19/kerala-lottery-results-dhanalekshmi-dl-66-1-crore-prize-complete-list-19-08-2026-check-live.html'],
+    };
+    if (EXTRA[key]) { const html = await get(EXTRA[key][1], 1); const r = html && parseNews(html); if (r && r.complete) { got1 = r; code = EXTRA[key][0]; } else console.log('extra page not usable', key, r ? r.lower.map((p) => p.list.length).join('/') : 'none'); }
+    for (const off of got1 ? [] : [0, -1, 1]) {
       const n = base - Math.round(near.diff) + off; code = `${g}-${n}`;
       for (const [sl, suf] of [].concat(SLUG[g]).flatMap((x) => [[x, ''], [x, '0']])) {
         const url = `https://www.onmanorama.com/news/kerala/${yy}/${mm}/${dd}/${sl}-${g.toLowerCase()}-${n}-lottery-results-kerala-1-crore-first-prize-list-winners-live${suf}.html`;
