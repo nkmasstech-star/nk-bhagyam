@@ -17,6 +17,7 @@ const OUT = 'data/history.json';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' };
 async function get(url, tries = 3) {
+  if (tries === 1) { try { const r = await fetch(url, { headers: UA }); return r.ok ? await r.text() : null; } catch (e) { return null; } }
   for (let i = 0; i < tries + 1; i += 1) {
     let wait = 1500 * (i + 1);
     try { const r = await fetch(url, { headers: UA }); if (r.ok) return await r.text(); console.log('HTTP', r.status, url); if (r.status === 429) wait = 30000 * (i + 1); } catch (e) { console.log('ERR', e.message, url); }
@@ -72,6 +73,61 @@ for (const d of [...links.values()].sort((a, b) => (iso(a.date) < iso(b.date) ? 
   delete r.source;
   byDate.set(d.date, { date: d.date, name: d.name, code: d.code, ...r });
   got += 1; await sleep(1200);
+}
+// 3) days the main site does not have: fill from a news site that prints the full list (onmanorama.com)
+const SLUG = { SM: 'samrudhi', BT: 'bhagyathara', SS: 'sthree-sakthi', DL: 'dhanalekshmi', KN: 'karunya-plus', SK: 'suvarna-keralam', KR: 'karunya' };
+const GW = ['SM', 'BT', 'SS', 'DL', 'KN', 'SK', 'KR'];
+const NAMES = { SM: 'Samrudhi', BT: 'Bhagyathara', SS: 'Sthree Sakthi', DL: 'Dhanalekshmi', KN: 'Karunya Plus', SK: 'Suvarna Keralam', KR: 'Karunya' };
+const WORDS = [['First', '1st'], ['Second', '2nd'], ['Third', '3rd'], ['Fourth', '4th'], ['Fifth', '5th'], ['Sixth', '6th'], ['Seventh', '7th'], ['Eighth', '8th'], ['Ninth', '9th'], ['Tenth', '10th']];
+const DEF = { '4th': 5000, '5th': 2000, '6th': 1000, '7th': 500, '8th': 200, '9th': 100, '10th': 50 };
+function parseNews(html) {
+  let t = parseHTML(html).document.body.textContent.replace(/\s+/g, ' ');
+  const i0 = t.search(/First prize/i); if (i0 < 0) return null;
+  t = t.slice(i0); const end = t.search(/result yesterday|Winners in the Kerala state lottery must/i); if (end > 0) t = t.slice(0, end);
+  const sec = (k) => { const a = t.search(new RegExp(WORDS[k][0] + ' prize', 'i')); if (a < 0) return ''; const rest = t.slice(a + 5); let b = rest.length; for (let j = k + 1; j < WORDS.length; j += 1) { const x = rest.search(new RegExp(WORDS[j][0] + ' prize', 'i')); if (x >= 0) { b = x; break; } } return t.slice(a, a + 5 + b); };
+  const tk = (x) => { const m = x.match(/[A-Z]{2}\s?\d{6}/); return m ? m[0].replace(/^([A-Z]{2})\s?/, '$1 ') : null; };
+  const out = { complete: true, lower: [] };
+  const f = tk(sec(0)); if (!f) return null;
+  out.first = { amt: 10000000, ticket: f, place: '' };
+  const s2 = tk(sec(1)); if (s2) out.second = { amt: null, ticket: s2 };
+  const s3 = tk(sec(2)); if (s3) out.third = { amt: null, ticket: s3 };
+  for (let k = 3; k < WORDS.length; k += 1) {
+    const x = sec(k); if (!x) continue;
+    const want = +((x.match(/\((\d+)\)/) || [])[1] || 0);
+    const body = x.replace(/^[^(]*?(?:₹|Rs\.?)\s*[\d,]+(?:\s*(?:lakh|crore))?\s*(?:\(\d+\))?/i, ' ');
+    let list = [...new Set(body.match(/(?<!\d[,.]?)\d{4}(?![,.]?\d)/g) || [])];
+    if (want) list = list.slice(0, want);
+    const am = x.match(/(?:₹|Rs\.?)\s*([\d,]+)/i); const amt = am ? +am[1].replace(/,/g, '') : DEF[WORDS[k][1]];
+    if (list.length) out.lower.push({ label: WORDS[k][1], amt: amt >= 50 ? amt : DEF[WORDS[k][1]], want: want || null, list: list.sort() });
+  }
+  if (out.lower.length < 6) out.complete = false;
+  return out;
+}
+if (MODE === 'full') {
+  const saved = [...byDate.values()];
+  let filled = 0;
+  for (let t = from.getTime(); t <= ist.getTime() - 864e5; t += 864e5) {
+    const dt = new Date(t); const dd = String(dt.getUTCDate()).padStart(2, '0'); const mm = String(dt.getUTCMonth() + 1).padStart(2, '0'); const yy = dt.getUTCFullYear();
+    const key = `${dd}-${mm}-${yy}`; if (byDate.has(key)) continue;
+    const g = GW[dt.getUTCDay()];
+    // draw number from the nearest saved draw of the same game (one number per week)
+    const near = saved.filter((x) => x.code.startsWith(g + '-')).map((x) => ({ x, diff: (Date.UTC(+x.date.slice(6), +x.date.slice(3, 5) - 1, +x.date.slice(0, 2)) - t) / 6048e5 })).sort((a, b) => Math.abs(a.diff) - Math.abs(b.diff))[0];
+    if (!near) continue;
+    const base = +near.x.code.split('-')[1];
+    let got1 = null; let code = '';
+    for (const off of [0, -1, 1]) {
+      const n = base - Math.round(near.diff) + off; code = `${g}-${n}`;
+      for (const suf of ['', '0']) {
+        const url = `https://www.onmanorama.com/news/kerala/${yy}/${mm}/${dd}/${SLUG[g]}-${g.toLowerCase()}-${n}-lottery-results-kerala-1-crore-first-prize-list-winners-live${suf}.html`;
+        const html = await get(url, 1); if (!html) continue;
+        const r = parseNews(html); if (r && r.complete) { got1 = r; break; }
+      }
+      if (got1) break;
+    }
+    if (got1) { byDate.set(key, { date: key, name: NAMES[g], code, ...got1, from: 'news' }); filled += 1; console.log('filled', key, code, got1.first.ticket, got1.lower.map((p) => p.list.length).join('/')); } else console.log('no news page', key, g);
+    await sleep(800);
+  }
+  console.log('filled from news:', filled);
 }
 const all = [...byDate.values()].sort((a, b) => (iso(a.date) < iso(b.date) ? 1 : -1));
 fs.writeFileSync(OUT, JSON.stringify(all));
