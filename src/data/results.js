@@ -38,32 +38,57 @@ export function parseDrawList(html) {
   return [...seen.values()].sort((x, y) => (x.date.split('-').reverse().join('') < y.date.split('-').reverse().join('') ? 1 : -1));
 }
 
-// ---------- real history (last 6 months + every day after), kept in our GitHub repo ----------
-// GitHub updates data/history.json every evening; the phone downloads it only when it changed.
+// ---------- real history, kept in our GitHub repo ----------
+// The phone keeps only the last 30 days (data/recent.json, updated by GitHub every evening).
+// Older days are fetched one month at a time (data/m/YYYY-MM.json) only when a page needs them.
 const RAW = 'https://raw.githubusercontent.com/nkmasstech-star/nk-bhagyam/main/data/';
 const iso = (dmy) => dmy.split('-').reverse().join('');
 const byNewest = (a, b) => (iso(a.date) < iso(b.date) ? 1 : -1);
+const getJson = async (f) => (await fetch(RAW + f + '?t=' + Date.now(), { cache: 'no-store' })).json();
+const saveHist = (list) => list.forEach((r) => {
+  const k = 'nk_res_' + r.date; const c = store.get(k);
+  if (!(c && c.verified && c.first && !c.hist)) store.set(k, { ...r, source: 'main', complete: true, verified: true, sites: 1, hist: 1 });
+});
+const EXTRA = new Map(); // older draws fetched this session (not kept on the phone)
+export const monthsAvailable = () => (store.get('nk_hist_meta') || {}).months || [];
 export async function syncHistory() {
-  const meta = await (await fetch(RAW + 'latest.json?t=' + Date.now(), { cache: 'no-store' })).json();
-  if (!meta || !meta.updated || store.get('nk_hist_upd') === meta.updated) return false;
-  const list = await (await fetch(RAW + 'history.json?t=' + Date.now(), { cache: 'no-store' })).json();
+  const meta = await getJson('latest.json');
+  if (!meta || !meta.updated || (store.get('nk_hist_meta') || {}).updated === meta.updated) return false;
+  const list = await getJson('recent.json');
   if (!Array.isArray(list) || !list.length) return false;
-  list.forEach((r) => {
-    const k = 'nk_res_' + r.date; const c = store.get(k);
-    if (!(c && c.verified && c.first && !c.hist)) store.set(k, { ...r, source: 'main', complete: true, verified: true, sites: 1, hist: 1 }); // history copies are refreshed when GitHub fixes them
-  });
+  saveHist(list);
   store.set('nk_hist_draws', list.map((r) => ({ date: r.date, name: r.name, code: r.code, link: null })));
-  store.set('nk_hist_upd', meta.updated);
+  store.set('nk_hist_meta', { updated: meta.updated, months: meta.months || [] });
+  // keep the phone light: drop saved copies older than 62 days
+  const old = new Date(Date.now() - 62 * 864e5); const oldKey = `${old.getFullYear()}${String(old.getMonth() + 1).padStart(2, '0')}${String(old.getDate()).padStart(2, '0')}`;
+  Object.keys(localStorage).filter((k) => k.startsWith('nk_res_') && iso(k.slice(7)) < oldKey).forEach((k) => localStorage.removeItem(k));
+  try { localStorage.removeItem('nk_hist_upd'); } catch (e) { /* old key */ }
   dispatchEvent(new Event('nk-res'));
   return true;
 }
-// live list (newest draws with links) + history list, one entry per date, newest first
+// one older month on demand ('YYYY-MM'); resolves when its draws are ready
+const loading = new Map();
+export function ensureMonth(ym) {
+  if (!ym || loading.has(ym)) return loading.get(ym) || Promise.resolve();
+  const p = getJson(`m/${ym}.json`).then((list) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((r) => { EXTRA.set(r.date, { date: r.date, name: r.name, code: r.code, link: null }); RES.set(r.date, { ...r, source: 'main', complete: true, verified: true, sites: 1, hist: 1 }); });
+    dispatchEvent(new Event('nk-res')); dispatchEvent(new Event('nk-hist'));
+  }).catch(() => { loading.delete(ym); });
+  loading.set(ym, p); return p;
+}
+export const ensureDate = (dmy) => ensureMonth(`${dmy.slice(6)}-${dmy.slice(3, 5)}`);
+export const ensureAll = () => Promise.all(monthsAvailable().map(ensureMonth));
+const RES = new Map(); // older results fetched this session (memory only)
+// live list (newest draws with links) + history list (+ older months fetched now), one entry per date, newest first
 function joinDraws(live) {
   const m = new Map();
+  EXTRA.forEach((d) => m.set(d.date, d));
   (store.get('nk_hist_draws') || []).forEach((d) => m.set(d.date, d));
   (live || []).forEach((d) => m.set(d.date, { ...(m.get(d.date) || {}), ...d }));
   return [...m.values()].sort(byNewest);
 }
+export const allDraws = () => mergeToday(joinDraws(store.get('nk_draws')));
 
 // draw list saved on the phone: shown at once while the fresh list loads
 export function cachedDraws() {
@@ -171,7 +196,7 @@ export function fixAmts(r) {
 }
 // a result that may be used for checks: verified, sample data, or an older finished day
 export const finalRes = (r, date) => !!r && !!r.first && (r.verified || r.source === 'sample' || (r.complete && date !== dmy(istNow())));
-export const readResult = (date) => fixAmts(store.get('nk_res_' + date));
+export const readResult = (date) => fixAmts(store.get('nk_res_' + date) || RES.get(date) || null);
 const saveRes = (key, r) => { store.set(key, r); dispatchEvent(new Event('nk-res')); if (r.verified) dispatchEvent(new Event('nk-final')); };
 
 // two copies of a result agree on the 1st prize and every lower prize number

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { loadDraws, cachedDraws, mergeToday, readResult } from './data/results.js';
+import { loadDraws, cachedDraws, mergeToday, readResult, allDraws, ensureMonth, ensureAll } from './data/results.js';
 import { TopBar, closeTopPopup, go, APP, IconHome, IconNK, Icon4D, IconUsers, IconUser, Logo, ls } from './ui.jsx';
 import { Community } from './screens/Community.jsx';
 import { Home } from './screens/Home.jsx';
@@ -16,13 +16,13 @@ import { Spend } from './screens/Spend.jsx';
 import { loadResult } from './data/results.js';
 import { hasNewFollowing } from './social/store.js';
 import { dmy, istNow, istMinutes } from './data/games.js';
-import { Splash, Login, NeedLogin, auth, isMember } from './screens/Login.jsx';
+import { Splash, NeedLogin, auth, isMember, asGuest } from './screens/Login.jsx';
 import { History3, History3Day, History4, History4Day } from './screens/History.jsx';
 import { Lucky } from './screens/Lucky.jsx';
 import { Poll } from './screens/Poll.jsx';
 import { Analytics } from './screens/Analytics.jsx';
 import { Profile, Settings, Notifications } from './screens/Profile.jsx';
-import { HowTo, Faq, Feedback, Legal } from './screens/Info.jsx';
+import { HowTo, Faq, Feedback, Legal, Agree } from './screens/Info.jsx';
 import { Menu } from './screens/Menu.jsx';
 import { NKHome, Frequency, Monthly, BoxCreator, PowerNK, Messages, MonthlyAnalysis } from './screens/NK.jsx';
 
@@ -51,9 +51,13 @@ export function App() {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
     setTimeout(() => r.draws.slice(0, 6).forEach((d, i) => setTimeout(() => loadResult(d).catch(() => {}), i * 400)), 600);
     // work out today's predictions while the phone is idle, so NK / 4D pages open instantly
+    // Power Numbers use last month's draws: fetch that one month file when the phone is idle
+    idle(() => { const n = istNow(); const pm = new Date(n.getFullYear(), n.getMonth() - 1, 1); ensureMonth(`${pm.getFullYear()}-${String(pm.getMonth() + 1).padStart(2, '0')}`); });
     idle(() => { try { const td = dmy(istNow()); predForCached(td); powerNK(td.slice(6, 10) + '-' + td.slice(3, 5)); } catch (e) { /* ignore */ } });
   });
   useEffect(() => { refresh(); }, []);
+  // an older month was fetched from GitHub for a page: add its draws
+  useEffect(() => { const f = () => { const list = allDraws(); setHistory(list); setData((d) => ({ ...d, draws: list, ready: true })); }; addEventListener('nk-hist', f); return () => removeEventListener('nk-hist', f); }, []);
   // 12:00 AM: the new day's draw card and its predictions appear straight away (checked every 20 s),
   // and from 3 PM today's result keeps being checked in the background until it is verified
   useEffect(() => {
@@ -97,10 +101,16 @@ export function App() {
   // when the app comes back to the front, reload the draw list (new day card / new results)
   useEffect(() => { let h; CapApp.addListener('resume', refresh).then((x) => { h = x; }).catch(() => {}); return () => h && h.remove(); }, []);
 
+  // pages that need older days fetch them from GitHub (4D Analytics: every month; Monthly Chart: that month)
+  useEffect(() => {
+    if (route.startsWith('/a4')) ensureAll();
+    if (route.startsWith('/monthly')) { const k = route.split('/')[2]; const n = istNow(); ensureMonth(k || `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`); }
+  }, [route]);
   const [, setAuthV] = useState(0);
   useEffect(() => { const f = () => setAuthV((n) => n + 1); addEventListener('nk-auth', f); return () => removeEventListener('nk-auth', f); }, []);
   if (splash) return <Splash onDone={() => setSplash(false)} hide={() => { try { SplashScreen.hide({ fadeOutDuration: 0 }); } catch (e) { /* web */ } }} />;
-  if (!auth() && !location.hash.startsWith('#/legal')) return <Login />;
+  // first launch: agree to the terms once, then straight into the app (no login page; sign-in only where needed)
+  if (!ls.get('nk_agreed', false) && !location.hash.startsWith('#/legal')) return <Agree onAccept={() => { ls.set('nk_agreed', true); if (!auth()) asGuest(); setAuthV((n) => n + 1); }} />;
   const member = isMember();
 
   const [path] = route.split('?');
@@ -108,7 +118,7 @@ export function App() {
   const draws = data.draws;
   let screen; let nav = false;
   switch (seg[0]) {
-    case 'result': screen = <Result draws={draws} date={seg[1]} />; break;
+    case 'result': screen = <Result key={seg[1]} draws={draws} date={seg[1]} />; break;
     case 'predictions': screen = <Predictions draws={draws} />; nav = true; break;
     case 'nk': screen = <NKHome draws={draws} />; nav = true; break;
     case 'freq': screen = <Frequency draws={draws} />; break;
@@ -126,13 +136,13 @@ export function App() {
     case 'a4': screen = seg[1] === 'hf' ? <A4High /> : seg[1] === 'rep' ? <A4Repeated /> : seg[1] === 'fmt' ? <A4Formats /> : seg[1] === 'power' ? <A4Power month={seg[2]} /> : <A4Home />; break;
     case 'poll': screen = <Poll draws={draws} />; break;
     case 'analytics': screen = <Analytics draws={draws} sample={data.sample} />; break;
-    case 'profile': screen = member ? <Profile /> : <><div class="bar"><div class="ttl" style="margin-left:8px;font-size:20px">Profile</div><button class="ib" aria-label="Settings" onClick={() => go('/settings')}>⚙</button></div><NeedLogin what="your Profile" /></>; nav = true; break;
+    case 'profile': screen = <Profile guest={!member} />; nav = true; break;
     case 'community': screen = member ? <Community /> : <><TopBar /><NeedLogin what="Community" /></>; nav = true; break;
     case 'settings': screen = <Settings />; break;
     case 'notifications': screen = <Notifications />; break;
     case 'legal': screen = <Legal kind={seg[1]} />; break;
     case 'user': screen = member ? <Profile uid={seg[1]} /> : <NeedLogin what="Community" />; break;
-    case 'spend': screen = member ? <Spend /> : <NeedLogin what="your Profile" />; break;
+    case 'spend': screen = <Spend />; break;
     case 'howto': screen = <HowTo />; break;
     case 'faq': screen = <Faq />; break;
     case 'feedback': screen = <Feedback />; break;

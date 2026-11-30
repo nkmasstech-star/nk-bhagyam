@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { TopBar, BackBar, Disclaimer, go, ls, Pen } from '../ui.jsx';
 import { Pop } from './Quick.jsx';
 import { fmtShort, istNow, dmy, parseDmy, GAMES } from '../data/games.js';
-import { firstPrizeTail } from '../data/results.js';
+import { firstPrizeTail, monthsAvailable } from '../data/results.js';
 import { monthlyAnalysis, powerNK, isFinal } from '../data/predictions.js';
 import { IcGrid3, IcBars, IcCal, IcBox, IcVote, IcGift, IcFilter } from './icons2.jsx';
 
@@ -122,7 +122,9 @@ export function Monthly({ draws, month }) {
   const now = istNow(); const cur = mk(now); const key = month || cur;
   const rows = monthRows(draws, key);
   const [y, m] = key.split('-').map(Number);
-  const past = []; for (let i = 1; i <= 12; i += 1) { const dt = new Date(now.getFullYear(), now.getMonth() - i, 1); const k = mk(dt); if (draws.some((d) => d.date.endsWith(`-${k.slice(5)}-${k.slice(0, 4)}`))) past.push(k); }
+  const avail = monthsAvailable();
+  const past = []; for (let i = 1; i <= 12; i += 1) { const dt = new Date(now.getFullYear(), now.getMonth() - i, 1); const k = mk(dt); if (avail.includes(k) || draws.some((d) => d.date.endsWith(`-${k.slice(5)}-${k.slice(0, 4)}`))) past.push(k); }
+  const loadingMonth = key !== cur && avail.includes(key) && !draws.some((d) => d.date.endsWith(`-${key.slice(5)}-${key.slice(0, 4)}`));
   const ana = monthlyAnalysis(dmy(addDay(now)));
   const bumpers = rows.filter((r) => isBumper(r));
   return (
@@ -130,12 +132,12 @@ export function Monthly({ draws, month }) {
       <BackBar title={month ? `${MS[m - 1]} ${y}` : 'Monthly Chart'} />
       {!month && <button class="mana" onClick={() => go('/manalysis')}><div><b>Monthly Analysis</b><small>Last {ana.draws} draws · 1st prize last 4 digits</small></div><span class="mtl">{ana.top.map((x) => <i key={x.d}>{x.d}</i>)}</span><em>›</em></button>}
       <div class="card mcard2"><div class="band up">{MS[m - 1]} {y} · 1st Prize</div>
-        <div class="mgrid">{rows.map((r) => (
+        {loadingMonth ? <div class="empty" style="padding:30px">Loading {MS[m - 1]} {y}…</div> : <div class="mgrid">{rows.map((r) => (
           <button key={r.date} class={'mrow' + (r.f ? '' : ' emp') + (isBumper(r) ? ' bmp' : '')} onClick={() => r.f && go('/result/' + r.date)}>
             <span class="md">{r.date.slice(0, 2)}</span><span class="mg">{isBumper(r) ? '🎉 ' : ''}{r.none ? 'No draw' : r.code}</span>
             <span class="mt">{r.f ? <>{r.f.ticket.replace(/\s/g, '').slice(0, -4)}<em>{r.f.tail}</em></> : '—'}</span>
           </button>
-        ))}</div>
+        ))}</div>}
         {bumpers.length > 0 && <div class="mbump">🎉 Bumper this month: {bumpers.map((b) => `${b.name} (${b.date.slice(0, 5).replace('-', '/')})`).join(', ')}</div>}
       </div>
       {!month && <>

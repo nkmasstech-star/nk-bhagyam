@@ -4,8 +4,8 @@ import { BackBar, toast, APP } from '../ui.jsx';
 
 const NAME = 'Malabar Results';
 const EMAIL = 'nkmasstech@gmail.com';
-const PUBLISHER = 'Nehru Karupaiya';
-const UPDATED = '22 November 2026';
+const PUBLISHER = 'Mass tech';
+const UPDATED = '30 November 2026';
 
 const Panel = ({ children }) => <div class="qpanel">{children}</div>;
 
@@ -74,11 +74,11 @@ export function Feedback() {
   );
 }
 
-const DOCS = {
+export const DOCS = {
   disclaimer: ['Disclaimer', [
     ['For information and entertainment only', `${NAME} shows draw results, statistics, analysis and number suggestions for information and entertainment. It does not sell tickets, accept bets, handle money, offer prizes or run any draw.`],
     ['No guarantee', 'Predictions, charts, lucky numbers, poll results and community posts are statistical guesses or personal opinions. They are not advice and are not guaranteed. Nobody can predict a draw. Past results do not affect future draws.'],
-    ['Not affiliated', `${NAME} is an independent app published by ${PUBLISHER}. It is not affiliated with, endorsed by or connected to any government department.`],
+    ['Not affiliated', `${NAME} is an independent app and a product of the brand ${PUBLISHER}. It is not affiliated with, endorsed by or connected to any government department.`],
     ['Results are not official', `Results are compiled from publicly available sources and may be delayed, incomplete or wrong. Always verify on the official website and in the official Gazette before claiming any prize. If you want any data removed or changed, email ${EMAIL}.`],
     ['No online games', 'We do not promote online draws, 3-digit games, betting or gambling of any kind. Please do not misuse the numbers shown here.'],
     ['Your local laws', 'Laws are different in every state and country. You are responsible for following the laws where you live.'],
@@ -86,9 +86,9 @@ const DOCS = {
     ['Ads and links', 'The app may show ads. We do not control the ads, the cookies they use or the websites you reach from them.'],
   ]],
   privacy: ['Privacy Policy', [
-    ['Who we are', `${NAME} is published by ${PUBLISHER}, India. Contact: ${EMAIL}`],
+    ['Who we are', `${NAME} is a product of the brand ${PUBLISHER}, India. Contact: ${EMAIL}`],
     ['What we collect', 'In the app: the name and sticker (avatar) you choose, the predictions you post, your likes, saves, follows, blocks and reports, your poll votes and your saved lucky numbers. Theme, language and sound choices stay on your phone. When sign-in is added, your Google name, email and account ID will be used to run your account.'],
-    ['What we do not collect', 'We do not collect your precise location, contacts, photos, microphone or payment details.'],
+    ['What we do not collect', 'We do not collect your precise location, contacts, microphone or payment details. A photo is used only if you choose one as your profile picture.'],
     ['How we use it', 'To run the app, show your posts and profile to other players, work out winning percentages, check saved numbers when results arrive and keep the community safe. We never sell your personal data.'],
     ['Services we use', 'The online community will use Google Firebase. Ads may be shown through Google AdMob, which may use your advertising ID. You can reset or limit it in your Android settings.'],
     ['Ads', 'Ads may be personalized. If you turn personalization off, you will still see ads, but not based on your interests.'],
@@ -114,5 +114,36 @@ export function Legal({ kind }) {
       {body.map(([h, p]) => <div key={h} style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:3px">{h}</div><div class="meta" style="line-height:1.65;font-size:13.5px">{p}</div></div>)}
       <div class="meta" style="font-size:12px">Last updated: {UPDATED}</div>
     </Panel></div></div>
+  );
+}
+
+// Shown once, the first time the app opens: short key points, then the full Disclaimer, Privacy Policy and Terms (same as Q Spot 4D).
+// No login here: people go straight into the app; sign-in is asked only where it is needed (Community, posting).
+const POINTS = [
+  'For information and entertainment only. We do not sell tickets, take bets or pay prizes.',
+  'Predictions are guesses made from past results. Nobody can predict a draw.',
+  'Results are collected from public sources. Always verify on the official website and in the official Gazette.',
+  'If you sign in, we use your Google name and email only to run your account. We never sell your data.',
+  'You must be 18 or older and follow the laws where you live.',
+];
+export function Agree({ onAccept }) {
+  const [ok, setOk] = useState(false);
+  const decline = async () => { try { const { App: CapApp } = await import('@capacitor/app'); CapApp.exitApp(); } catch (e) { /* web */ } };
+  return (
+    <div class="agree">
+      <div class="agree-head"><img src="./logo.png" alt="" width="46" height="46" style="border-radius:12px" /><div><b>Before you start</b><small>Please read and accept to continue</small></div></div>
+      <div class="agree-doc">
+        <div class="agree-points">{POINTS.map((p) => <div key={p} class="agree-pt"><i>✓</i><span>{p}</span></div>)}</div>
+        {['disclaimer', 'privacy', 'terms'].map((k) => (
+          <div key={k} class="agree-sec">
+            <div class="agree-sec-h">{DOCS[k][0]}</div>
+            {DOCS[k][1].map(([h, p]) => <div key={h} style="margin-bottom:10px"><div style="font-weight:700;font-size:13.5px;margin-bottom:2px">{h}</div><div class="meta" style="line-height:1.55;font-size:13px">{p}</div></div>)}
+          </div>
+        ))}
+      </div>
+      <label class="agree-check"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.currentTarget.checked)} /><span>I am 18 or older and I agree to the Disclaimer, Privacy Policy and Terms of Use.</span></label>
+      <button class="qbtn" disabled={!ok} onClick={onAccept}>Agree and continue</button>
+      <button class="qbtn ghost" style="margin-top:8px" onClick={decline}>Decline and exit</button>
+    </div>
   );
 }

@@ -151,8 +151,14 @@ function parseNews(html) {
   console.log('filled from news:', filled);
 }
 const all = [...byDate.values()].sort((a, b) => (iso(a.date) < iso(b.date) ? 1 : -1));
-fs.writeFileSync(OUT, JSON.stringify(all));
-fs.writeFileSync('data/latest.json', JSON.stringify({ updated: new Date().toISOString(), count: all.length, newest: all[0] && all[0].date, oldest: all.length ? all[all.length - 1].date : null }));
+fs.writeFileSync(OUT, JSON.stringify(all)); // master copy (kept in the repo, the app never downloads this whole file)
+// the app downloads only data/recent.json (last 30 days); older months come one file each (data/m/YYYY-MM.json) when needed
+const cut = new Date(ist.getTime() - 30 * 864e5); const cutKey = `${cut.getUTCFullYear()}${String(cut.getUTCMonth() + 1).padStart(2, '0')}${String(cut.getUTCDate()).padStart(2, '0')}`;
+fs.writeFileSync('data/recent.json', JSON.stringify(all.filter((x) => iso(x.date) >= cutKey)));
+fs.mkdirSync('data/m', { recursive: true });
+const months = {}; all.forEach((x) => { const k = `${x.date.slice(6)}-${x.date.slice(3, 5)}`; (months[k] = months[k] || []).push(x); });
+Object.entries(months).forEach(([k, l]) => fs.writeFileSync(`data/m/${k}.json`, JSON.stringify(l)));
+fs.writeFileSync('data/latest.json', JSON.stringify({ updated: new Date().toISOString(), months: Object.keys(months).sort().reverse(), count: all.length, newest: all[0] && all[0].date, oldest: all.length ? all[all.length - 1].date : null }));
 // days with no saved result (holidays have no draw)
 const have = new Set(all.map((x) => x.date)); const miss = [];
 for (let t = from.getTime(); t <= ist.getTime() - 864e5; t += 864e5) { const d = new Date(t); const k = `${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${d.getUTCFullYear()}`; if (!have.has(k)) miss.push(k + (links.has(k) ? '*' : '')); }

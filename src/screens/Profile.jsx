@@ -2,7 +2,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { THEMES, DEFAULT_THEME, applyTheme } from '../data/themes.js';
 import { Updater, APK_URL, currentBuild, latestBuild } from '../data/update.js';
 import { BackBar, go, ls, toast, APP } from '../ui.jsx';
-import { isMember, signOut, signInGoogle } from './Login.jsx';
+import { isMember, signOut, signInGoogle, G } from './Login.jsx';
 import { fmtShort, dmy } from '../data/games.js';
 import { Avatar, AVATAR_THEMES } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
@@ -54,14 +54,14 @@ function spendShort() {
 }
 
 // Own profile (/profile) or another player's page (/user/:id) — social-media style, same as Q Spot 4D
-export function Profile({ uid }) {
+export function Profile({ uid, guest }) {
   useSocial();
   const user = me();
   const id = uid || 'me'; const own = id === 'me';
   const u = userInfo(id); const st = winStats(id); const fl = followingOf().includes(id);
   const [picker, setPicker] = useState(false); const [nameOpen, setNameOpen] = useState(false); const [comp, setComp] = useState(null);
-  const [tab, setTab] = useState('posts');
-  const tabs = own ? [['posts', 'Posts'], ['saved', 'Saved'], ['lucky', 'Lucky'], ['picks', 'My picks']] : [['posts', 'Posts']];
+  const [tab, setTab] = useState(guest ? 'lucky' : 'posts'); const [ask, setAsk] = useState(false);
+  const tabs = guest ? [['lucky', 'Lucky'], ['picks', 'My picks']] : own ? [['posts', 'Posts'], ['saved', 'Saved'], ['lucky', 'Lucky'], ['picks', 'My picks']] : [['posts', 'Posts']];
   let body;
   if (tab === 'posts') { const l = visible(userPosts(id)); body = l.length ? l.slice(0, 30).map((p) => <PostCard key={p.id} p={p} hideFollow onEdit={(x) => setComp({ edit: x })} />) : <div class="qpanel"><div class="empty">No posts yet.</div></div>; }
   else if (tab === 'saved') { const l = savedPosts(); body = l.length ? l.map((p) => <PostCard key={p.id} p={p} hideOwn />) : <div class="qpanel"><div class="empty">Posts you save appear here. We check them when the result is out.</div></div>; }
@@ -76,25 +76,27 @@ export function Profile({ uid }) {
         <div class="pfc">
           <button class="plain pfc-av" disabled={!own} onClick={() => own && go('/settings')} aria-label="Profile"><Avatar id={u.avatar} uid={id} size={60} ring /></button>
           <div class="pfc-info">
-            <div class="pfc-name"><span>{u.name}</span><Tick uid={id} own={own} /></div>
-            <div class={own ? 'pfc-stats four' : 'pfc-stats'}>
+            <div class="pfc-name"><span>{guest ? 'Guest' : u.name}</span>{!guest && <Tick uid={id} own={own} />}</div>
+            {guest ? <div class="pfc-stats"><div><span>Posts</span><b>0</b></div><button class="plain pfc-spend" onClick={() => go('/spend')}><span>Spending</span><b>{spendShort()}</b></button></div> : <div class={own ? 'pfc-stats four' : 'pfc-stats'}>
               <div><span>Posts</span><b>{st.posts}</b></div>
               <div><span>Followers</span><b>{followersOf(id)}</b></div>
               {own && <div><span>Following</span><b>{followingOf().length}</b></div>}
               {own && <button class="plain pfc-spend" onClick={() => go('/spend')}><span>Spending</span><b>{spendShort()}</b></button>}
-            </div>
+            </div>}
           </div>
           {!own && <button class={fl ? 'qbtn ghost pfc-follow' : 'qbtn pfc-follow'} onClick={() => toggleFollow(id)}>{fl ? 'Following' : 'Follow'}</button>}
         </div>
+        {guest && <div class="gcard"><b>Sign in to post your numbers</b><span>Posting, followers, likes and the Community need a Google sign-in. Results, 4D, NK, Lucky numbers and Spending work without it.</span><button class="gbtn" onClick={signInGoogle}><G /> Continue with Google</button></div>}
         <div class="qtabs" style="margin:14px 0 8px">{tabs.map(([k, l]) => <button key={k} class={tab === k ? 'qtab on' : 'qtab'} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'posts' && <div class="qsec"><h3>Posts</h3></div>}
         {body}
-        {own && <div class="meta ctr" style="font-size:12px;margin:8px 0">Saved on this phone for now. Google sign-in comes with the online community.</div>}
+        {own && !guest && <div class="meta ctr" style="font-size:12px;margin:8px 0">Saved on this phone for now. Google sign-in comes with the online community.</div>}
       </div>
       {picker && <AvatarPicker current={user.avatar} left={AVATAR_EDITS - (user.avatarEdits || 0)} onClose={() => setPicker(false)} />}
       {nameOpen && <NameSheet user={user} onClose={() => setNameOpen(false)} />}
-      {own && <Fab onClick={() => (postedToday() ? toast('You have already posted today. See your post below.') : setComp({}))} />}
+      {own && <Fab onClick={() => (guest ? setAsk(true) : postedToday() ? toast('You have already posted today. See your post below.') : setComp({}))} />}
       {comp && <Composer edit={comp.edit} onClose={() => setComp(null)} />}
+      {ask && <Sheet title="Sign in to post" onClose={() => setAsk(false)}><div class="meta" style="line-height:1.5;margin-bottom:12px">Posting your numbers needs a Google sign-in, so other players know who posted.</div><button class="gbtn" onClick={() => { setAsk(false); signInGoogle(); }}><G /> Continue with Google</button></Sheet>}
     </div>
   );
 }
@@ -190,7 +192,7 @@ export function Settings() {
       </div>
       <div class="list">
         <div class="lr tcol"><b>Account</b></div>
-        <div class="lr"><span class="li2">👤</span><b>{member ? 'Signed in' : 'Guest mode'}<br /><small>{member ? 'Google account' : 'Sign in to use Community and Profile'}</small></b>{member ? <button class="sbtn" onClick={() => { signOut(); go('/home'); }}>Sign out</button> : <button class="sbtn" onClick={() => { signInGoogle(); }}>Sign in</button>}</div>
+        <div class="lr"><span class="li2">👤</span><b>{member ? 'Signed in' : 'Guest mode'}<br /><small>{member ? 'Google account' : 'Sign in to post and use the Community'}</small></b>{member ? <button class="sbtn" onClick={() => { signOut(); go('/home'); }}>Sign out</button> : <button class="sbtn" onClick={() => { signInGoogle(); }}>Sign in</button>}</div>
         {member && !confirmDel && <button class="lr" onClick={() => setConfirmDel(true)}><span class="li2">⚠</span><b style="color:#E5484D">Delete my account</b><span>›</span></button>}
         {member && confirmDel && <div class="lr tcol"><b>This permanently deletes your profile, posts and saved items. It cannot be undone.</b><div style="display:flex;gap:8px;margin-top:8px;width:100%"><button class="qbtn ghost" style="height:42px" onClick={() => setConfirmDel(false)}>Cancel</button><button class="qbtn" style="height:42px;background:#E5484D" onClick={() => { clearKeys(['nk_me', 'nk_posts', 'nk_saved', 'nk_likes', 'nk_follow', 'nk_picks', 'nk_lucky', 'nk_spend', 'nk_spend_budget', 'nk_blocks', 'nk_hide', 'nk_reports', 'nk_photo']); signOut(); toast('Account deleted'); go('/home'); }}>Delete</button></div></div>}
       </div>

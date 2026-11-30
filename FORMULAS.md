@@ -57,3 +57,13 @@ All predictions are made automatically from past 1st prizes. Code: `src/data/pre
 3. Final check: the backup site shows the same result (2 sites), or the main site shows the same complete result on two checks in a row (1 site) → **Verified**.
 4. Only after Verified: NK predictions (Winnings), community posts, saved posts, My picks, Lucky numbers, ticket checks and the next day's Monthly Analysis use the result.
 5. 12:00 AM: the new day's draw card (date, game, draw number) and all its predictions appear at once.
+
+## Push notifications (to build in the Firebase stage) — exactly 3 a day
+1. **9:00 AM** — "Today's predictions are ready" (NK Guessing + 4D for today's draw: game name and draw number).
+2. **3:00 PM** — "Live result starting soon" (today's game and draw number, open the app to follow it live).
+3. **About 10–15 minutes after the full result is out and checked** (usually before 6:00 PM) — "Today's full result is updated", plus which predictions won: NK page items (ABC Board, 3 Digit, BC, 4 Digit, All Board, Box, Power) and 4D page wins with the prize. If nothing won, just the result update.
+No other notifications.
+
+## Data on the phone
+- The phone downloads only the last 30 days (data/recent.json). Older days are fetched one month at a time (data/m/YYYY-MM.json) only when a page needs them: an old result from Search date, an older Monthly Chart, 4D Analytics (all months), and last month for Power Numbers.
+- Home shows the last 30 draws as cards.

@@ -49,14 +49,16 @@ function Search({ draws, onClose }) {
       <div class="rc" style="margin:16px 0 4px;padding:0">
         {list.slice(0, 20).map((d) => <Card key={d.date} d={d} k={-1} today="" />)}
       </div>
-      {(q || pick) && list.length === 0 && <div class="meta ctr" style="padding:14px">No result found for that date.</div>}
+      {pick && list.length === 0 && pick !== dmy(istNow()) && <button class="qbtn" style="margin-top:12px" onClick={() => { onClose(); go('/result/' + pick); }}>Open the result of {pick.replace(/-/g, '/')}</button>}
+      {q && list.length === 0 && <div class="meta ctr" style="padding:14px">Pick the date from the calendar to open an older result.</div>}
     </Pop>
   );
 }
 
 export function Home({ draws: all, ready, onRefresh }) {
   const today = dmy(istNow());
-  const draws = istMinutes() < 15 * 60 ? all.filter((d) => d.date !== today) : all;
+  // only the last 30 draws as cards (older days: Search date)
+  const draws = (istMinutes() < 15 * 60 ? all.filter((d) => d.date !== today) : all).slice(0, 30);
   const [spin, setSpin] = useState(0);
   const reload = () => { const sc = document.scrollingElement; if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' }); setSpin((x) => x + 1); if (onRefresh) onRefresh(); };
   const [find, setFind] = useState(false);
@@ -67,7 +69,7 @@ export function Home({ draws: all, ready, onRefresh }) {
       <div class="hcards"><button class="hcard" onClick={reload}><span key={spin} class={spin ? 'spin1' : ''}><IconList /></span><span>Latest Results</span></button><button class="hcard" aria-label="Search results by date" onClick={() => setFind(true)}><IconSearch /><span>Search date</span></button></div></div>
       {!ready && <div class="empty">Loading…</div>}
       <div class="rc" key={'rc' + spin}>{draws.map((d, k) => <Card key={d.date} d={d} k={k} today={today} />)}</div>
-      {find && <Search draws={draws} onClose={() => setFind(false)} />}
+      {find && <Search draws={all} onClose={() => setFind(false)} />}
       {ready && <QuickFab onClick={() => setQuick(true)} />}
       {quick && <QuickScan draws={draws} onClose={() => setQuick(false)} />}
     </div>

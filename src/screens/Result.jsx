@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { BackBar, Hero, Disclaimer, IconClock, ls } from '../ui.jsx';
 import { sayNumber, stopVoice } from '../data/voice.js';
-import { loadResult, newNumbers, readResult, finalRes } from '../data/results.js';
+import { loadResult, newNumbers, readResult, finalRes, ensureDate } from '../data/results.js';
 import { QuickFab, QuickCheck } from './Quick.jsx';
 import { fmtLong, inr, istNow, dmy, istMinutes, LIVE_START, LIVE_END, RESULT_AT } from '../data/games.js';
 
@@ -29,7 +29,13 @@ function Lower({ p, fresh, wait }) {
 const TEMPLATE = [['4th', 5000], ['5th', 2000], ['6th', 1000], ['7th', 500], ['8th', 200], ['9th', 100]].map(([label, amt]) => ({ label, amt, list: [] }));
 
 export function Result({ draws, date }) {
-  const draw = draws.find((d) => d.date === date) || draws[0];
+  const found = draws.find((d) => d.date === date);
+  // a day older than 30 days: fetch that month from GitHub first
+  useEffect(() => { if (!found && date) ensureDate(date); }, [date, !!found]);
+  if (!found && date) return <div><BackBar title="Result" /><div class="empty" style="padding:40px 20px">Loading older result…</div></div>;
+  return <ResultView draws={draws} draw={found || draws[0]} />;
+}
+function ResultView({ draw }) {
   // show the saved copy at once (no waiting); fresh numbers load in the background
   const [res, setRes] = useState(() => (draw ? readResult(draw.date) || undefined : undefined));
   const [fresh, setFresh] = useState(new Set());
