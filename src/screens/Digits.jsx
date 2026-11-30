@@ -69,6 +69,7 @@ export function FourDigit({ draws, tab }) {
         <div class="grid">{p.list4.map((n) => <span key={n}>{n}</span>)}</div></div>
       <button class="row-link" onClick={() => go('/h4')}><div><b>History Winning Predictions</b><small>Days our numbers matched · circled</small></div><span>›</span></button>
       {tab && <Extra />}
+      <NativeAd size="small" />
       <Note><b>Disclaimer</b> · History-based probability suggestions for the <b>4 digit prizes (₹5,000 to ₹100)</b>. <b>Not 100% sure</b>, for <b>entertainment purposes only</b>. We do not promote any online game, betting or gambling.</Note>
     </div>
   );

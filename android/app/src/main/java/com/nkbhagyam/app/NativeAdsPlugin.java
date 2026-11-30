@@ -72,6 +72,7 @@ public class NativeAdsPlugin extends Plugin {
     public void create(PluginCall call) {
         final String unit = call.getString("adUnitId");
         final JSObject theme = call.getObject("theme", new JSObject());
+        final boolean small = "small".equals(call.getString("size", "medium"));
         if (unit == null) { call.reject("adUnitId missing"); return; }
         final int id = nextId++;
         final Slot slot = new Slot();
@@ -82,7 +83,7 @@ public class NativeAdsPlugin extends Plugin {
                 .forNativeAd(ad -> {
                     if (slot.destroyed) { ad.destroy(); return; }
                     slot.ad = ad;
-                    slot.view = buildView(ad, theme);
+                    slot.view = small ? buildSmall(ad, theme) : buildView(ad, theme);
                     slot.view.setVisibility(View.GONE);
                     layer.addView(slot.view, new FrameLayout.LayoutParams(0, 0));
                     send(id, "loaded");
@@ -121,11 +122,11 @@ public class NativeAdsPlugin extends Plugin {
         NativeAdView root = new NativeAdView(getContext());
         LinearLayout card = new LinearLayout(getContext());
         card.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) dp(14);
+        int pad = (int) dp(12);
         card.setPadding(pad, pad, pad, pad);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(bg);
-        shape.setCornerRadius(dp(22));
+        shape.setCornerRadius(dp(20));
         shape.setStroke((int) dp(1), border);
         card.setBackground(shape);
         card.setClipToOutline(true);
@@ -189,10 +190,10 @@ public class NativeAdsPlugin extends Plugin {
         body.setText(ad.getBody() != null ? ad.getBody() : "");
         body.setTextColor(muted);
         body.setTextSize(13);
-        body.setMaxLines(2);
+        body.setMaxLines(1);
         body.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(36));
-        blp.topMargin = (int) dp(10);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(18));
+        blp.topMargin = (int) dp(6);
         card.addView(body, blp);
 
         MediaView media = new MediaView(getContext());
@@ -217,8 +218,8 @@ public class NativeAdsPlugin extends Plugin {
         cbg.setColor(gold);
         cbg.setCornerRadius(dp(999));
         cta.setBackground(cbg);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(42));
-        clp.topMargin = (int) dp(10);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(38));
+        clp.topMargin = (int) dp(8);
         card.addView(cta, clp);
 
         root.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -228,6 +229,78 @@ public class NativeAdsPlugin extends Plugin {
         root.setAdvertiserView(adv);
         root.setMediaView(media);
         root.setCallToActionView(cta);
+        root.setNativeAd(ad);
+        return root;
+    }
+
+    /** Compact card: square picture (120dp, Google's minimum) on the left; name, "Ad", one line of text and the button on the right. */
+    private NativeAdView buildSmall(NativeAd ad, JSObject th) {
+        int bg = color(th.getString("bg"), Color.WHITE);
+        int text = color(th.getString("text"), Color.BLACK);
+        int muted = color(th.getString("muted"), Color.GRAY);
+        int gold = color(th.getString("gold"), Color.parseColor("#E8B94A"));
+        int onGold = color(th.getString("onGold"), Color.BLACK);
+        int border = color(th.getString("border"), Color.LTGRAY);
+        NativeAdView root = new NativeAdView(getContext());
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        int pad = (int) dp(10);
+        card.setPadding(pad, pad, pad, pad);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(bg); shape.setCornerRadius(dp(18)); shape.setStroke((int) dp(1), border);
+        card.setBackground(shape); card.setClipToOutline(true);
+
+        MediaView media = new MediaView(getContext());
+        media.setImageScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable mbg = new GradientDrawable(); mbg.setCornerRadius(dp(12)); mbg.setColor(border);
+        media.setBackground(mbg); media.setClipToOutline(true);
+        card.addView(media, new LinearLayout.LayoutParams((int) dp(120), (int) dp(120)));
+
+        LinearLayout col = new LinearLayout(getContext());
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        colp.leftMargin = (int) dp(10);
+
+        TextView headline = new TextView(getContext());
+        headline.setText(ad.getHeadline()); headline.setTextColor(text); headline.setTypeface(Typeface.DEFAULT_BOLD);
+        headline.setTextSize(14); headline.setMaxLines(2); headline.setEllipsize(TextUtils.TruncateAt.END);
+        col.addView(headline);
+
+        LinearLayout sub = new LinearLayout(getContext());
+        sub.setOrientation(LinearLayout.HORIZONTAL); sub.setGravity(Gravity.CENTER_VERTICAL);
+        TextView badge = new TextView(getContext());
+        badge.setText("Ad"); badge.setTextSize(10f); badge.setTypeface(Typeface.DEFAULT_BOLD); badge.setTextColor(onGold);
+        GradientDrawable bb = new GradientDrawable(); bb.setColor(gold); bb.setCornerRadius(dp(5)); badge.setBackground(bb);
+        badge.setPadding((int) dp(5), (int) dp(1), (int) dp(5), (int) dp(1));
+        sub.addView(badge);
+        TextView adv = new TextView(getContext());
+        String by = ad.getAdvertiser() != null ? ad.getAdvertiser() : (ad.getStore() != null ? ad.getStore() : "Sponsored");
+        adv.setText(by); adv.setTextColor(muted); adv.setTextSize(11.5f); adv.setMaxLines(1); adv.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.leftMargin = (int) dp(6);
+        sub.addView(adv, alp);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = (int) dp(3);
+        col.addView(sub, slp);
+
+        TextView body = new TextView(getContext());
+        body.setText(ad.getBody() != null ? ad.getBody() : ""); body.setTextColor(muted); body.setTextSize(12);
+        body.setMaxLines(1); body.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        blp.topMargin = (int) dp(3);
+        col.addView(body, blp);
+
+        Button cta = new Button(getContext());
+        cta.setAllCaps(false); cta.setText(ad.getCallToAction() != null ? ad.getCallToAction() : "Open");
+        cta.setTextColor(onGold); cta.setTypeface(Typeface.DEFAULT_BOLD); cta.setTextSize(13); cta.setStateListAnimator(null);
+        cta.setPadding(0, 0, 0, 0); cta.setMinHeight(0); cta.setMinimumHeight(0);
+        GradientDrawable cbg = new GradientDrawable(); cbg.setColor(gold); cbg.setCornerRadius(dp(999)); cta.setBackground(cbg);
+        col.addView(cta, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(34)));
+        card.addView(col, colp);
+
+        root.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setHeadlineView(headline); root.setBodyView(body); root.setAdvertiserView(adv);
+        root.setMediaView(media); root.setCallToActionView(cta);
         root.setNativeAd(ad);
         return root;
     }

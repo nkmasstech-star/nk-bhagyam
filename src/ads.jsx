@@ -98,13 +98,16 @@ function hex(c) {
   const m = c.match(/\d+(\.\d+)?/g); if (!m) return undefined;
   return '#' + m.slice(0, 3).map((x) => Math.round(+x).toString(16).padStart(2, '0')).join('');
 }
-const nativeH = (w) => Math.round(w * 0.5625 + 176);
-export function NativeAd({ style }) {
+// Card heights (dp). Google's rule: the picture (MediaView) must be at least 120 x 120.
+// medium (everywhere): padding 24 + header 44 + 1 text line 24 + picture 8+~128 + button 46  ->  ~275 (was ~380)
+// small (4D page):     padding 20 + square picture 120  ->  140
+const nativeH = (w, size) => (size === 'small' ? 140 : Math.round(146 + Math.max(122, (w - 24) / 2.6)));
+export function NativeAd({ style, size = 'medium' }) {
   const ref = useRef(null);
   const [state, setState] = useState('loading'); const [h, setH] = useState(320);
   useEffect(() => {
     const el = ref.current; if (!el) return undefined;
-    setH(nativeH(el.clientWidth || 340));
+    setH(nativeH(el.clientWidth || 340, size));
     if (!NATIVE) return undefined;
     let id = null; let dead = false; let raf = 0; let sub = null; let last = '';
     const loop = () => {
@@ -126,7 +129,7 @@ export function NativeAd({ style }) {
       try {
         sub = await NativeAds.addListener('nativeAd', (e) => { if (e.id !== id) return; if (e.state === 'loaded') { setState('loaded'); last = ''; } if (e.state === 'failed') setState('failed'); });
         const th = { bg: hex(cssVar('--card')), text: hex(cssVar('--ink')), muted: hex(cssVar('--mute')), gold: hex(cssVar('--red2')), onGold: '#ffffff', border: hex(cssVar('--line')) };
-        const r = await NativeAds.create({ adUnitId: IDS.native, theme: th });
+        const r = await NativeAds.create({ adUnitId: IDS.native, theme: th, size });
         if (dead) { NativeAds.destroy({ id: r.id }); return; }
         id = r.id; loop();
       } catch (e) { setState('failed'); }
@@ -136,10 +139,12 @@ export function NativeAd({ style }) {
   if (state === 'failed') return <div ref={ref} />;
   if (!NATIVE) {
     return (
-      <div ref={ref} class="nad" style={`height:${h}px;${style || ''}`}>
-        <div class="nad-head"><i class="nad-ic" /><div><b>Sample ad</b><small><em>Ad</em> Your ad could be here</small></div></div>
-        <div class="nad-media" /><div class="nad-cta">Open</div>
-      </div>
+      size === 'small'
+        ? <div ref={ref} class="nad small" style={`height:${h}px;${style || ''}`}><div class="nad-media sq" /><div class="nad-col"><b>Sample ad</b><small><em>Ad</em> Your ad could be here</small><span /><div class="nad-cta">Open</div></div></div>
+        : <div ref={ref} class="nad" style={`height:${h}px;${style || ''}`}>
+          <div class="nad-head"><i class="nad-ic" /><div><b>Sample ad</b><small><em>Ad</em> Your ad could be here</small></div></div>
+          <div class="nad-media" /><div class="nad-cta">Open</div>
+        </div>
     );
   }
   return <div ref={ref} class={state === 'loaded' ? 'nad-slot on' : 'nad-slot'} style={state === 'loaded' ? `height:${h}px;${style || ''}` : 'height:0'} />;
