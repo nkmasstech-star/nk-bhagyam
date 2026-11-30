@@ -9,6 +9,9 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_m" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/push_blue" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="main" />
         <!-- AdMob app id: Google TEST id for test builds; replaced with the real NK Guessing / Malabar AdMob app id at release -->
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>
 

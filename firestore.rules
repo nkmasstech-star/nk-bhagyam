@@ -48,6 +48,14 @@ service cloud.firestore {
 
     match /groups/{gid}/members/{uid} { allow read: if true; allow write: if isMe(uid); }
 
+    // push: this phone's token + which player messages it wants (only the owner); activity waiting to be sent
+    match /tokens/{uid} { allow read, write: if isMe(uid); }
+    match /pushq/{id} {
+      allow create: if signedIn() && request.resource.data.fromUid == request.auth.uid && request.resource.data.to is string
+                    && request.resource.data.type in ['like', 'comment', 'follow', 'share']
+                    && (request.resource.data.get('text', null) == null || okText(request.resource.data.text));
+    }
+
     match /polls/{date} {
       allow read: if true;
       // counters change only together with a new vote of this player (one vote per day)

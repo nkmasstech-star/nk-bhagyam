@@ -3,6 +3,7 @@ import { APP, ls, go, toast } from '../ui.jsx';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth as fbAuth, webSignIn, webSignOut } from '../firebase.js';
 import { startUser, stopUser } from '../social/store.js';
+import { saveToken, dropToken } from '../data/push.js';
 
 // Logo built from parts so each part can animate: white box with M, yellow MALABAR strip
 export function MLogo({ size = 150, anim }) {
@@ -30,7 +31,7 @@ export function Splash({ onDone, hide }) {
 // account: { mode: 'guest' | 'google', name, email }
 export const auth = () => ls.get('nk_auth', null);
 export const isMember = () => { const a = auth(); return !!(a && a.mode === 'google' && (a.uid || !native())); };
-export const signOut = () => { ls.set('nk_auth', { mode: 'guest' }); stopUser(); webSignOut(); import('@capacitor-firebase/authentication').then((m) => m.FirebaseAuthentication.signOut()).catch(() => {}); window.dispatchEvent(new Event('nk-auth')); };
+export const signOut = async () => { const was = ls.get('nk_auth', {}); await dropToken(was.uid); ls.set('nk_auth', { mode: 'guest' }); stopUser(); webSignOut(); import('@capacitor-firebase/authentication').then((m) => m.FirebaseAuthentication.signOut()).catch(() => {}); window.dispatchEvent(new Event('nk-auth')); };
 const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 // Real Google sign-in (Firebase project malabar-results). The phone's Google account sheet gives a token; the web SDK
 // signs in with it so Firestore knows who is posting.
@@ -46,7 +47,7 @@ export async function signInGoogle() {
     if (!c.idToken && !c.accessToken) { toast('Google sign-in did not return a token. Please try again.'); return; }
     const fb = await webSignIn(c.idToken, c.accessToken);
     ls.set('nk_auth', { mode: 'google', uid: fb.uid, name: u.displayName || 'Malabar Player', email: u.email });
-    await startUser(fb.uid, { name: u.displayName });
+    await startUser(fb.uid, { name: u.displayName }); saveToken();
     window.dispatchEvent(new Event('nk-auth'));
     toast('Signed in');
   } catch (e) {
@@ -58,7 +59,7 @@ export async function signInGoogle() {
 export function resumeSession() {
   onAuthStateChanged(fbAuth, (user) => {
     const a = auth();
-    if (user && a && a.mode === 'google') startUser(user.uid, { name: a.name });
+    if (user && a && a.mode === 'google') { startUser(user.uid, { name: a.name }); saveToken(); }
     else if (!user && a && a.mode === 'google' && native()) { ls.set('nk_auth', { mode: 'guest' }); window.dispatchEvent(new Event('nk-auth')); }
   });
 }

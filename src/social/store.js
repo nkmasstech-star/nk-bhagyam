@@ -108,7 +108,9 @@ const ok = () => !!(auth.currentUser && myUid);
 function inbox(toUid, type, postId, text) {
   const to = realUid(toUid); if (!ok() || !to || to === myUid) return;
   const id = `${type}_${myUid}_${(postId || 'u').replace(/[^A-Za-z0-9]/g, '')}${type === 'comment' ? '_' + Date.now().toString(36) : ''}`;
-  setDoc(doc(db, 'users', to, 'inbox', id), { type, from: me().name, fromUid: myUid, postId: postId || null, text: text ? String(text).slice(0, 60) : null, at: Date.now() }).catch(() => {});
+  const item = { type, from: me().name, fromUid: myUid, postId: postId || null, text: text ? String(text).slice(0, 60) : null, at: Date.now() };
+  setDoc(doc(db, 'users', to, 'inbox', id), item).catch(() => {});
+  setDoc(doc(db, 'pushq', id + '_' + to), { ...item, to }).catch(() => {}); // sent to a closed phone by the GitHub sender
 }
 
 // ---------- posts ----------
@@ -323,6 +325,7 @@ export async function deleteAccountCloud() {
   try {
     for (const sub of ['likes', 'following', 'inbox']) { const s = await getDocs(collection(db, 'users', uid, sub)); await Promise.all(s.docs.map((d) => deleteDoc(d.ref))); }
     await Promise.all(GROUPS.map((g) => deleteDoc(doc(db, 'groups', g.id, 'members', uid)).catch(() => {})));
+    await deleteDoc(doc(db, 'tokens', uid)).catch(() => {});
     await deleteDoc(doc(db, 'users', uid));
     if (auth.currentUser) await auth.currentUser.delete().catch(() => {});
   } catch (e) { fail(); }

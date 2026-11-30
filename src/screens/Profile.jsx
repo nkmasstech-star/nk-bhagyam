@@ -144,7 +144,7 @@ export function Settings() {
   const [push, setPush] = useState(ls.get('nk_push', true));
   const [sound, setSound] = useState(ls.get('nk_sound', true));
   const lang = ls.get('nk_lang', 'en');
-  const tg = (k, v, set) => { set(v); ls.set(k, v); };
+  const tg = (k, v, set) => { set(v); ls.set(k, v); if (k === 'nk_push') dispatchEvent(new Event('nk-notif')); };
   const [tabs, setTabs] = useState({ nk: true, '4d': true, community: true, ...ls.get('nk_tabs', {}) });
   const tgTab = (k) => { const n = { ...tabs, [k]: !tabs[k] }; setTabs(n); ls.set('nk_tabs', n); window.dispatchEvent(new Event('nk-tabs')); };
   const [picker, setPicker] = useState(false); const [nameOpen, setNameOpen] = useState(false); const [confirmDel, setConfirmDel] = useState(false);

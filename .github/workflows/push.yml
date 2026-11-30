@@ -1,0 +1,41 @@
+name: Push messages
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'daily or activity', default: 'daily' }
+      kind: { description: 'force one daily message: morning, live, results, next (empty = by time)', default: '' }
+  schedule:
+    - cron: '20 3 * * *'                 # 8:50 AM IST  - today's predictions
+    - cron: '5 9 * * *'                  # 2:35 PM IST  - live result soon
+    - cron: '50 9 * * *'                 # 3:20 PM IST  - full result + wins (repeats until the result is final)
+    - cron: '5,15,25,35,45,55 10-12 * * *'
+    - cron: '5,20 13 * * *'
+    - cron: '55 13 * * *'                # 7:25 PM IST  - next draw's predictions
+    - cron: '25 14 * * *'
+    - cron: '*/5 * * * *'                # player activity (likes, comments, follows, shares)
+permissions:
+  contents: read
+  id-token: write
+concurrency: { group: "push-${{ github.event.schedule == '*/5 * * * *' && 'act' || github.event.inputs.mode || 'daily' }}", cancel-in-progress: false }
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MODE: ${{ github.event.inputs.mode || (github.event.schedule == '*/5 * * * *' && 'activity' || 'daily') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/946784364439/locations/global/workloadIdentityPools/github/providers/github
+          service_account: malabar-push@malabar-results.iam.gserviceaccount.com
+      - name: Install
+        run: |
+          if [ "$MODE" = "daily" ]; then npm ci --ignore-scripts --no-audit --no-fund; fi
+          npm i --no-save --no-audit --no-fund firebase-admin linkedom esbuild
+      - name: Bundle the app's result code
+        if: env.MODE == 'daily'
+        run: npx esbuild tools/push-app.js --bundle --platform=node --format=esm --jsx=automatic --jsx-import-source=preact --alias:@capacitor/core=./tools/shim-capacitor.js --outfile=tools/.push-app.mjs --log-level=warning
+      - run: node tools/push.mjs "$MODE" "${{ github.event.inputs.kind }}"

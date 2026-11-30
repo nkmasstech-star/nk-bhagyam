@@ -28,6 +28,7 @@ import { Analytics } from './screens/Analytics.jsx';
 import { Profile, Settings, Notifications } from './screens/Profile.jsx';
 import { HowTo, Faq, Feedback, Legal, Agree } from './screens/Info.jsx';
 import { Menu } from './screens/Menu.jsx';
+import { startPush } from './data/push.js';
 import { NKHome, Frequency, Monthly, BoxCreator, PowerNK, Messages, MonthlyAnalysis } from './screens/NK.jsx';
 
 function useRoute() {
@@ -59,7 +60,7 @@ export function App() {
     idle(() => { const n = istNow(); const pm = new Date(n.getFullYear(), n.getMonth() - 1, 1); ensureMonth(`${pm.getFullYear()}-${String(pm.getMonth() + 1).padStart(2, '0')}`); });
     idle(() => { try { const td = predDay(); predForCached(td); powerNK(td.slice(6, 10) + '-' + td.slice(3, 5)); } catch (e) { /* ignore */ } });
   });
-  useEffect(() => { refresh(); resumeSession(); startPosts(); }, []);
+  useEffect(() => { refresh(); resumeSession(); startPosts(); if (ls.get('nk_agreed', false)) setTimeout(startPush, 2500); }, []);
   // an older month was fetched from GitHub for a page: add its draws
   useEffect(() => { const f = () => { const list = allDraws(); setHistory(list); setData((d) => ({ ...d, draws: list, ready: true })); }; addEventListener('nk-hist', f); return () => removeEventListener('nk-hist', f); }, []);
   // 12:00 AM: the new day's draw card and its predictions appear straight away (checked every 20 s),
@@ -121,7 +122,7 @@ export function App() {
   useEffect(() => { const f = () => setAuthV((n) => n + 1); addEventListener('nk-auth', f); return () => removeEventListener('nk-auth', f); }, []);
   if (splash) return <Splash onDone={() => setSplash(false)} hide={() => { try { SplashScreen.hide({ fadeOutDuration: 0 }); } catch (e) { /* web */ } }} />;
   // first launch: agree to the terms once, then straight into the app (no login page; sign-in only where needed)
-  if (!ls.get('nk_agreed', false) && !location.hash.startsWith('#/legal')) return <Agree onAccept={() => { ls.set('nk_agreed', true); if (!auth()) asGuest(); setAuthV((n) => n + 1); }} />;
+  if (!ls.get('nk_agreed', false) && !location.hash.startsWith('#/legal')) return <Agree onAccept={() => { ls.set('nk_agreed', true); setTimeout(startPush, 1500); if (!auth()) asGuest(); setAuthV((n) => n + 1); }} />;
   const member = isMember();
 
   const [path] = route.split('?');

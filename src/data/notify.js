@@ -16,7 +16,7 @@ export const KINDS = [
   ['shares', '📤', 'Shares', 'Someone shared your post'],
 ];
 export const prefs = () => ({ ...Object.fromEntries(KINDS.map(([k]) => [k, true])), ...ls.get('nk_notif', {}) });
-export const setPref = (k, v) => { ls.set('nk_notif', { ...prefs(), [k]: v }); };
+export const setPref = (k, v) => { ls.set('nk_notif', { ...prefs(), [k]: v }); dispatchEvent(new Event('nk-notif')); };
 export const pushOn = () => ls.get('nk_push', true);
 
 // the 4 daily messages (server uses the same wording; {game} etc. filled in)
