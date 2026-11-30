@@ -13,7 +13,7 @@ function Wait() { return <div class="res"><IconClock />Result live at {RESULT_AT
 function Top({ title, p, wait }) {
   return (
     <div class="card"><div class="band">{title}</div>
-      {p ? <><div class="amt">{inr(p.amt || 0)}</div><div class="big">{p.ticket}</div>{p.place && <div class="place">{p.place}</div>}</> : wait}
+      {p ? <><div class="amt">{p.amt ? inr(p.amt) : ''}</div><div class="big">{p.ticket}</div>{p.place && <div class="place">{p.place}</div>}</> : wait}
     </div>
   );
 }

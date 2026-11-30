@@ -90,15 +90,18 @@ const WORDS = [['First', '1st'], ['Second', '2nd'], ['Third', '3rd'], ['Fourth',
 const DEF = { '4th': 5000, '5th': 2000, '6th': 1000, '7th': 500, '8th': 200, '9th': 100, '10th': 50 };
 function parseNews(html) {
   let t = parseHTML(html).document.body.textContent.replace(/\s+/g, ' ');
-  const i0 = t.search(/First prize/i); if (i0 < 0) return null;
+  let i0 = t.search(/First prize\s*[:\-–]/i); if (i0 < 0) i0 = t.search(/First prize/i); if (i0 < 0) return null;
   t = t.slice(i0); const end = t.search(/result yesterday|Winners in the Kerala state lottery must/i); if (end > 0) t = t.slice(0, end);
-  const sec = (k) => { const a = t.search(new RegExp(WORDS[k][0] + ' prize', 'i')); if (a < 0) return ''; const rest = t.slice(a + 5); let b = rest.length; for (let j = k + 1; j < WORDS.length; j += 1) { const x = rest.search(new RegExp(WORDS[j][0] + ' prize', 'i')); if (x >= 0) { b = x; break; } } return t.slice(a, a + 5 + b); };
+  const rx = (k) => new RegExp(`(?:${WORDS[k][0]}|${WORDS[k][1]}) prize`, 'i');
+  const sec = (k) => { const a = t.search(rx(k)); if (a < 0) return ''; const rest = t.slice(a + 5); let b = rest.length; for (let j = k + 1; j < WORDS.length; j += 1) { const x = rest.search(rx(j)); if (x >= 0) { b = x; break; } } return t.slice(a, a + 5 + b); };
   const tk = (x) => { const m = x.match(/[A-Z]{2}\s?\d{6}/); return m ? m[0].replace(/^([A-Z]{2})\s?/, '$1 ') : null; };
   const out = { complete: true, lower: [] };
   const f = tk(sec(0)); if (!f) return null;
   out.first = { amt: 10000000, ticket: f, place: '' };
-  const s2 = tk(sec(1)); if (s2) out.second = { amt: null, ticket: s2 };
-  const s3 = tk(sec(2)); if (s3) out.third = { amt: null, ticket: s3 };
+  const big = (x) => { const m = x.match(/(?:₹|Rs\.?)\s*([\d.,]+)\s*(lakh|crore|cr)?/i); if (!m) return null; let n = parseFloat(m[1].replace(/,/g, '')); if (/^la/i.test(m[2] || '')) n *= 1e5; else if (/^cr/i.test(m[2] || '')) n *= 1e7; return Math.round(n) || null; };
+  const s2t = sec(1); const s2 = tk(s2t.slice(5)); if (s2 && s2 !== f) out.second = { amt: big(s2t), ticket: s2 };
+  const s3t = sec(2); const s3 = tk(s3t.slice(5)); if (s3 && s3 !== f && s3 !== s2) out.third = { amt: big(s3t), ticket: s3 };
+  if (!out.second || !out.third) out.complete = false;
   for (let k = 3; k < WORDS.length; k += 1) {
     const x = sec(k); if (!x) continue;
     const want = +((x.match(/\((\d+)\)/) || [])[1] || 0);
@@ -119,7 +122,7 @@ function parseNews(html) {
   let filled = 0;
   for (let t = from.getTime(); t <= ist.getTime() - 864e5; t += 864e5) {
     const dt = new Date(t); const dd = String(dt.getUTCDate()).padStart(2, '0'); const mm = String(dt.getUTCMonth() + 1).padStart(2, '0'); const yy = dt.getUTCFullYear();
-    const key = `${dd}-${mm}-${yy}`; if (byDate.has(key)) continue;
+    const key = `${dd}-${mm}-${yy}`; const hv = byDate.get(key); if (hv && !(hv.from === 'news' && !hv.v2)) continue;
     const g = GW[dt.getUTCDay()];
     // draw number from the nearest saved draw of the same game (one number per week)
     const near = saved.filter((x) => x.code.startsWith(g + '-')).map((x) => ({ x, diff: (Date.UTC(+x.date.slice(6), +x.date.slice(3, 5) - 1, +x.date.slice(0, 2)) - t) / 6048e5 })).sort((a, b) => Math.abs(a.diff) - Math.abs(b.diff))[0];
@@ -142,7 +145,7 @@ function parseNews(html) {
       }
       if (got1) break;
     }
-    if (got1) { byDate.set(key, { date: key, name: NAMES[g], code, ...got1, from: 'news' }); filled += 1; console.log('filled', key, code, got1.first.ticket, got1.lower.map((p) => p.list.length).join('/')); } else console.log('no news page', key, g);
+    if (got1) { byDate.set(key, { date: key, name: NAMES[g], code, ...got1, from: 'news', v2: 1 }); filled += 1; console.log('filled', key, code, got1.first.ticket, got1.lower.map((p) => p.list.length).join('/')); } else console.log('no news page', key, g);
     await sleep(800);
   }
   console.log('filled from news:', filled);

@@ -111,12 +111,13 @@ function monthRows(draws, key) {
     // a draw that has not happened yet: game by weekday, number counted on from that game's last draw
     const g = GAMES[dt.getDay()]; const last = draws.find((x) => x.code.startsWith(g.code + '-') && parseDmy(x.date) < dt);
     const code = last ? `${g.code}-${+last.code.split('-')[1] + Math.round((dt - parseDmy(last.date)) / 6048e5)}` : g.code;
-    out.push({ date, name: g.name, code, f: null, future: dt > istNow() });
+    const future = dt > istNow();
+    out.push({ date, name: future ? g.name : 'No draw', code: future ? code : '', f: null, future, none: !future });
   }
   return out;
 }
 const REG = new Set(GAMES.map((g) => g.code));
-const isBumper = (r) => /bumper/i.test(r.name || '') || !REG.has((r.code || '').split('-')[0]);
+const isBumper = (r) => !r.none && (/bumper/i.test(r.name || '') || !REG.has((r.code || '').split('-')[0]));
 export function Monthly({ draws, month }) {
   const now = istNow(); const cur = mk(now); const key = month || cur;
   const rows = monthRows(draws, key);
@@ -131,7 +132,7 @@ export function Monthly({ draws, month }) {
       <div class="card mcard2"><div class="band up">{MS[m - 1]} {y} · 1st Prize</div>
         <div class="mgrid">{rows.map((r) => (
           <button key={r.date} class={'mrow' + (r.f ? '' : ' emp') + (isBumper(r) ? ' bmp' : '')} onClick={() => r.f && go('/result/' + r.date)}>
-            <span class="md">{r.date.slice(0, 2)}</span><span class="mg">{isBumper(r) ? '🎉 ' : ''}{r.code}</span>
+            <span class="md">{r.date.slice(0, 2)}</span><span class="mg">{isBumper(r) ? '🎉 ' : ''}{r.none ? 'No draw' : r.code}</span>
             <span class="mt">{r.f ? <>{r.f.ticket.replace(/\s/g, '').slice(0, -4)}<em>{r.f.tail}</em></> : '—'}</span>
           </button>
         ))}</div>
