@@ -6,7 +6,7 @@ android {
     namespace = "com.nkbhagyam.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.nkbhagyam.app"
+        applicationId "com.malabar.results"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // build number comes from GitHub Actions so every test build can update the installed app

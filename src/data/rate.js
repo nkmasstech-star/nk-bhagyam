@@ -3,7 +3,7 @@
 // - never again once they tapped "Rate now"
 // - "Later" waits 7 days before asking again
 // APP_ID must be the Play Store id the app is published under (changes when we move to the NK Guessing listing).
-export const APP_ID = 'com.nkbhagyam.app';
+export const APP_ID = 'com.malabar.results';
 const PLAY_URL = `https://play.google.com/store/apps/details?id=${APP_ID}`;
 const K = { opens: 'nk_opens', rated: 'nk_rated', later: 'nk_rate_later' };
 const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
