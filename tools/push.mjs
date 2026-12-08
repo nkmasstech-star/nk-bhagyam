@@ -77,11 +77,12 @@ async function winTest() {
   for (const x of draws.slice(0, 40)) { if (!A.finalResult(x)) await A.loadResult(x).catch(() => {}); if (A.finalResult(x) && A.winsFor(x).length) { d = x; break; } }
   if (!d) { console.log('no win in recent draws'); return; }
   const pic = await winPicture(d);
-  const snap = await db.collection('tokens').orderBy('at', 'desc').limit(1).get();
-  if (snap.empty) { console.log('no phone token'); return; }
+  const snap = await db.collection('tokens').orderBy('at', 'desc').limit(6).get();
   const t = A.PUSH_TEXT.results(d, A.winsFor(d));
-  const id = await fcm.send({ token: snap.docs[0].data().token, ...msgFor('results', { title: '[TEST] ' + t.title, body: t.body }, '/h3', pic) });
-  console.log('test sent', id, d.date, pic);
+  for (const doc of snap.docs) { // newest phone that is still registered
+    try { const id = await fcm.send({ token: doc.data().token, ...msgFor('results', { title: '[TEST] ' + t.title, body: t.body }, '/h3', pic) }); console.log('test sent', id, d.date, pic); return; } catch (e) { console.log('skip old token', doc.id, e.code || e.message); }
+  }
+  console.log('no registered phone');
 }
 
 async function daily() {
