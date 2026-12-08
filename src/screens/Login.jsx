@@ -38,6 +38,7 @@ const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform &&
 let busy = false;
 export async function signInGoogle() {
   if (busy) return; busy = true;
+  let step = 'google'; // google account → firebase sign-in → profile
   try {
     if (!native()) { toast('Google sign-in works in the Android app'); return; }
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
@@ -45,14 +46,24 @@ export async function signInGoogle() {
     const u = res && res.user; const c = (res && res.credential) || {};
     if (!u || !u.email) { toast('Google sign-in did not return an email. Please try again.'); return; }
     if (!c.idToken && !c.accessToken) { toast('Google sign-in did not return a token. Please try again.'); return; }
+    step = 'firebase';
     const fb = await webSignIn(c.idToken, c.accessToken);
+    step = 'profile';
     ls.set('nk_auth', { mode: 'google', uid: fb.uid, name: u.displayName || 'Malabar Player', email: u.email });
     await startUser(fb.uid, { name: u.displayName }); saveToken();
     window.dispatchEvent(new Event('nk-auth'));
     toast('Signed in');
   } catch (e) {
     const m = String((e && e.message) || e || '');
-    toast(/cancel/i.test(m) ? 'Sign-in was cancelled.' : 'Google sign-in failed. Check your internet and try again.');
+    const code = String((e && e.code) || '');
+    if (/cancel/i.test(m) || /cancel/i.test(code)) toast('Sign-in was cancelled.');
+    else if (/network|offline|unavailable|timeout|failed to fetch/i.test(m + code)) toast('No internet. Please check your connection and try again.');
+    else {
+      // show the real reason, so a problem can be reported and fixed (step 1 = Google account, 2 = sign-in, 3 = profile)
+      const n = { google: 1, firebase: 2, profile: 3 }[step];
+      const why = (code || m || 'unknown').replace(/^Firebase:\s*/i, '').slice(0, 90);
+      toast(`Sign-in failed (step ${n}): ${why}`);
+    }
   } finally { busy = false; }
 }
 // on app start: the web SDK remembers the sign-in; reconnect my live data

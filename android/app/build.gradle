@@ -31,14 +31,19 @@ android {
         }
     }
     buildTypes {
+        // R8 code shrinking is on in BOTH builds, so the test APK behaves exactly like the Play build.
+        // The Play bundle carries the R8 mapping file (readable crash reports) and native debug symbols.
         debug {
             signingConfig signingConfigs.debug
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         release {
             // Play Store build: real AdMob app id; signed afterwards with the upload key (tools/sign-aab.sh)
             manifestPlaceholders = [admobAppId: (System.getenv("ADMOB_APP_ID") ?: "ca-app-pub-3940256099942544~3347511713")]
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            ndk { debugSymbolLevel 'SYMBOL_TABLE' }
         }
     }
 }

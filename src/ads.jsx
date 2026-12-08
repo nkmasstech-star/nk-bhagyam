@@ -10,6 +10,7 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { registerPlugin } from '@capacitor/core';
+import { adsOn } from './data/remote.js';
 
 // Test builds use Google's test ads; the Play Store build (npm run build:release) uses the real Malabar Results units.
 export const RELEASE = import.meta.env.VITE_RELEASE === '1';
@@ -35,7 +36,7 @@ function initAdMob() {
 
 // ---------- full-screen ad: shown on the tap, then the page opens ----------
 let listener = null;
-export function withAd(next) { if (listener) listener(next); else next(); }
+export function withAd(next) { if (listener && adsOn()) listener(next); else next(); }
 export function InterstitialHost() {
   const [cb, setCb] = useState(null); const [left, setLeft] = useState(3);
   useEffect(() => {
@@ -78,6 +79,7 @@ export function InterstitialHost() {
 
 // ---------- rewarded: the player chooses to watch; onReward runs after the ad (or at once if no ad loads) ----------
 export function requestRewarded(onReward) {
+  if (!adsOn()) { onReward(); return; } // ads switched off from config.json: unlock straight away
   if (!NATIVE) { withAd(onReward); return; }
   initAdMob().then(async (ok) => {
     if (!ok) { onReward(); return; }
@@ -108,7 +110,9 @@ function hex(c) {
 // medium (everywhere): padding 24 + header 44 + 1 text line 24 + picture 8+~128 + button 46  ->  ~275 (was ~380)
 // small (4D page):     padding 20 + square picture 120  ->  140
 const nativeH = (w, size) => (size === 'small' ? 140 : Math.round(146 + Math.max(122, (w - 24) / 2.6)));
-export function NativeAd({ style, size = 'medium' }) {
+// ads can be switched off from data/config.json
+export const NativeAd = (p) => (adsOn() ? <NativeAdCard {...p} /> : null);
+function NativeAdCard({ style, size = 'medium' }) {
   const ref = useRef(null);
   const [state, setState] = useState('loading'); const [h, setH] = useState(320);
   useEffect(() => {

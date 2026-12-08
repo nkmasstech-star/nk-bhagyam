@@ -5,6 +5,7 @@ import { Pop } from './Quick.jsx';
 import { fmtShort, istNow, dmy, parseDmy, GAMES } from '../data/games.js';
 import { firstPrizeTail, monthsAvailable, drawOn } from '../data/results.js';
 import { monthlyAnalysis, powerNK, isFinal, predDay } from '../data/predictions.js';
+import { cfg } from '../data/remote.js';
 import { IcGrid3, IcBars, IcCal, IcBox, IcVote, IcGift, IcFilter } from './icons2.jsx';
 
 const CARDS = [
@@ -43,7 +44,7 @@ export function NKHome({ draws }) {
       <div class="qcards">
         <button class="qcard" onClick={() => go('/poll')}><b>Voting<br />Numbers</b><IcBar /></button>
         <button class="qcard" onClick={() => go('/lucky')}><b>Lucky Number<br />Generator</b><IcSlot /></button>
-        <button class="qcard" onClick={() => go('/h3')}><b>Winnings</b><IcProof /></button>
+        {cfg().winnings !== false && <button class="qcard" onClick={() => go('/h3')}><b>Winnings</b><IcProof /></button>}
         <button class="qcard" onClick={() => go('/nkmsg')}><b>Message &amp;<br />Points</b><IcMsg /></button>
       </div>
       <div class="tncard tools">

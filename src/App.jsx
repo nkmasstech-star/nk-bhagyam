@@ -29,6 +29,10 @@ import { Profile, Settings, Notifications } from './screens/Profile.jsx';
 import { HowTo, Faq, Feedback, Legal, Agree } from './screens/Info.jsx';
 import { Menu } from './screens/Menu.jsx';
 import { startPush } from './data/push.js';
+import { loadConfig, cfg } from './data/remote.js';
+import { currentBuild } from './data/update.js';
+import { openStore } from './data/rate.js';
+import { RELEASE } from './ads.jsx';
 import { NKHome, Frequency, Monthly, BoxCreator, PowerNK, Messages, MonthlyAnalysis } from './screens/NK.jsx';
 
 function useRoute() {
@@ -48,9 +52,9 @@ export function App() {
   const [menu, setMenu] = useState(false);
   const [msg, setMsg] = useState('');
   const [, setTabsV] = useState(0);
-  useEffect(() => { const f = () => setTabsV((n) => n + 1); addEventListener('nk-tabs', f); addEventListener('nk-final', f); return () => { removeEventListener('nk-tabs', f); removeEventListener('nk-final', f); }; }, []);
+  useEffect(() => { const f = () => setTabsV((n) => n + 1); addEventListener('nk-tabs', f); addEventListener('nk-final', f); addEventListener('nk-cfg', f); return () => { removeEventListener('nk-tabs', f); removeEventListener('nk-final', f); removeEventListener('nk-cfg', f); }; }, []);
 
-  const refresh = () => loadDraws().then((r) => {
+  const refresh = () => loadDraws((r) => setData((d) => (d.ready ? d : (setHistory(r.draws), { ...r, ready: true })))).then((r) => {
     setHistory(r.draws); setData({ ...r, ready: true });
     // warm up the newest results in the background so opening a card is instant
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
@@ -60,7 +64,7 @@ export function App() {
     idle(() => { const n = istNow(); const pm = new Date(n.getFullYear(), n.getMonth() - 1, 1); ensureMonth(`${pm.getFullYear()}-${String(pm.getMonth() + 1).padStart(2, '0')}`); });
     idle(() => { try { const td = predDay(); predForCached(td); powerNK(td.slice(6, 10) + '-' + td.slice(3, 5)); } catch (e) { /* ignore */ } });
   });
-  useEffect(() => { refresh(); resumeSession(); startPosts(); if (ls.get('nk_agreed', false)) setTimeout(startPush, 2500); }, []);
+  useEffect(() => { loadConfig(); refresh(); resumeSession(); startPosts(); if (ls.get('nk_agreed', false)) setTimeout(startPush, 2500); }, []);
   // an older month was fetched from GitHub for a page: add its draws
   useEffect(() => { const f = () => { const list = allDraws(); setHistory(list); setData((d) => ({ ...d, draws: list, ready: true })); }; addEventListener('nk-hist', f); return () => removeEventListener('nk-hist', f); }, []);
   // 12:00 AM: the new day's draw card and its predictions appear straight away (checked every 20 s),
@@ -90,7 +94,7 @@ export function App() {
     sync(); addEventListener('nk-theme', sync); return () => removeEventListener('nk-theme', sync);
   }, []);
   useEffect(() => {
-    const m = () => setMenu(true); const t = (e) => { setMsg(e.detail); setTimeout(() => setMsg(''), 2400); };
+    const m = () => setMenu(true); const t = (e) => { setMsg(e.detail); setTimeout(() => setMsg(''), Math.max(2400, String(e.detail).length * 55)); };
     addEventListener('nk-menu', m); addEventListener('nk-toast', t);
     return () => { removeEventListener('nk-menu', m); removeEventListener('nk-toast', t); };
   }, []);
@@ -107,13 +111,20 @@ export function App() {
     return () => h && h.remove();
   }, [menu]);
   // when the app comes back to the front, reload the draw list (new day card / new results)
-  useEffect(() => { let h; CapApp.addListener('resume', refresh).then((x) => { h = x; }).catch(() => {}); return () => h && h.remove(); }, []);
+  useEffect(() => { let h; CapApp.addListener('resume', () => { loadConfig(); refresh(); }).then((x) => { h = x; }).catch(() => {}); return () => h && h.remove(); }, []);
 
   // pages that need older days fetch them from GitHub (4D Analytics: every month; Monthly Chart: that month)
   useEffect(() => {
     if (route.startsWith('/a4') || route.startsWith('/freq')) ensureAll(); // all saved history
     if (route.startsWith('/monthly')) { const k = route.split('/')[2]; const n = istNow(); ensureMonth(k || `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`); }
   }, [route]);
+  // "Update available" popup, switched on from data/config.json ({ update: { build, text } }); asked once a day
+  const [build, setBuild] = useState(0);
+  const [updSeen, setUpdSeen] = useState(() => ls.get('nk_upd_seen', ''));
+  useEffect(() => { currentBuild().then(setBuild); }, []);
+  const upd = cfg().update;
+  const showUpd = RELEASE && upd && upd.build && build && build < upd.build && updSeen !== `${upd.build}|${dmy(istNow())}` && !splash;
+  const closeUpd = () => { const k = `${upd.build}|${dmy(istNow())}`; ls.set('nk_upd_seen', k); setUpdSeen(k); };
   const [exitStep, setExitStep] = useState(null); // null | 'ask' | 'rate'
   useEffect(() => { countOpen(); }, []);
   const reallyExit = () => { setExitStep(null); try { CapApp.exitApp(); } catch (e) { /* web */ } };
@@ -180,6 +191,17 @@ export function App() {
         </div></nav>
       )}
       {menu && <Menu onClose={() => setMenu(false)} />}
+      {showUpd && (
+        <div class="exit-wrap" role="dialog" aria-modal="true">
+          <div class="exit-scrim" onClick={closeUpd} />
+          <div class="exit-box">
+            <img src="./logo.png" alt="" width="54" height="54" style="border-radius:14px" />
+            <div class="exit-title">Update available</div>
+            <div class="meta" style="text-align:center;line-height:1.5">{upd.text || 'A new version of Malabar Results is ready with fixes and improvements.'}</div>
+            <div class="exit-btns"><button class="qbtn ghost" onClick={closeUpd}>Later</button><button class="qbtn" onClick={() => { closeUpd(); openStore(); }}>Update</button></div>
+          </div>
+        </div>
+      )}
       {exitStep && (
         <div class="exit-wrap" role="dialog" aria-modal="true">
           <div class="exit-scrim" onClick={() => setExitStep(null)} />

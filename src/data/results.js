@@ -94,14 +94,15 @@ export function cachedDraws() {
   const list = joinDraws(store.get('nk_draws'));
   return list.length ? { draws: mergeToday(list), sample: false } : null;
 }
-export async function loadDraws() {
-  await syncHistory().catch(() => {});
-  if (isNative()) {
-    try {
-      const list = parseDrawList(await getHtml(MAIN));
-      if (list.length) store.set('nk_draws', list);
-    } catch (e) { /* use what we have */ }
-  }
+// history (GitHub) and the live draw list (result site) download at the same time, so the first open is quicker
+export async function loadDraws(onFirst) {
+  const live = isNative()
+    ? getHtml(MAIN).then((h) => { const list = parseDrawList(h); if (list.length) store.set('nk_draws', list); }).catch(() => { /* use what we have */ })
+    : Promise.resolve();
+  // whichever arrives first is shown at once (onFirst), the full list follows
+  let shown = false;
+  const early = () => { if (shown || !onFirst) return; const l = joinDraws(store.get('nk_draws')); if (l.length) { shown = true; onFirst({ draws: mergeToday(l), sample: false }); } };
+  await Promise.all([syncHistory().catch(() => {}).then(early), live.then(early)]);
   return { draws: mergeToday(joinDraws(store.get('nk_draws'))), sample: false };
 }
 

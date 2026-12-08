@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { THEMES, DEFAULT_THEME, applyTheme } from '../data/themes.js';
 import { RELEASE } from '../ads.jsx';
 import { Updater, APK_URL, currentBuild, latestBuild } from '../data/update.js';
@@ -8,7 +8,7 @@ import { fmtShort, dmy } from '../data/games.js';
 import { Avatar, AVATAR_THEMES } from '../social/avatars.jsx';
 import { Sheet } from '../social/Sheet.jsx';
 import { Tick } from '../social/Tick.jsx';
-import { KINDS, prefs, setPref, notes, markRead } from '../data/notify.js';
+import { KINDS, prefs, setPref, notes, markRead, removeNote } from '../data/notify.js';
 import { deleteMyPosts, deleteAccountCloud } from '../social/store.js';
 import { photoOf, setPhoto, removePhoto, photoChangesLeft, PHOTO_MAX_CHANGES } from '../social/photo.js';
 import { PostCard, WinBadge, Composer, useSocial, Fab } from './Community.jsx';
@@ -93,7 +93,6 @@ export function Profile({ uid, guest }) {
         <div class="qtabs" style="margin:14px 0 8px">{tabs.map(([k, l]) => <button key={k} class={tab === k ? 'qtab on' : 'qtab'} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'posts' && <div class="qsec"><h3>Posts</h3></div>}
         {body}
-        {own && !guest && <div class="meta ctr" style="font-size:12px;margin:8px 0">Saved on this phone for now. Google sign-in comes with the online community.</div>}
       </div>
       {picker && <AvatarPicker current={user.avatar} left={AVATAR_EDITS - (user.avatarEdits || 0)} onClose={() => setPicker(false)} />}
       {nameOpen && <NameSheet user={user} onClose={() => setNameOpen(false)} />}
@@ -229,6 +228,25 @@ export function Settings() {
 
 const ICON = Object.fromEntries(KINDS.map(([k, ic]) => [k, ic]));
 const ago = (t) => { const m = Math.round((Date.now() - t) / 6e4); if (m < 1) return 'now'; if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 24) return `${h} h ago`; return `${Math.round(h / 24)} d ago`; };
+// swipe a row sideways past ~35% of its width to remove it; a short drag snaps back (and a tap still opens it)
+function SwipeAway({ children, onGone }) {
+  const ref = useRef(null); const st = useRef(null);
+  const set = (x, anim) => { const el = ref.current; if (!el) return; el.style.transition = anim ? 'transform .22s ease, opacity .22s ease' : 'none'; el.style.transform = `translateX(${x}px)`; el.style.opacity = String(Math.max(0.2, 1 - Math.abs(x) / (el.offsetWidth || 300))); };
+  const down = (e) => { const t = e.touches[0]; st.current = { x: t.clientX, y: t.clientY, dx: 0, dir: null }; };
+  const move = (e) => {
+    const s0 = st.current; if (!s0) return; const t = e.touches[0]; const dx = t.clientX - s0.x; const dy = t.clientY - s0.y;
+    if (!s0.dir) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; s0.dir = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+    if (s0.dir !== 'x') return; s0.dx = dx; set(dx, false);
+  };
+  const up = () => {
+    const s0 = st.current; st.current = null; if (!s0 || s0.dir !== 'x') return;
+    const w = (ref.current && ref.current.offsetWidth) || 300;
+    if (Math.abs(s0.dx) > w * 0.35) { set(s0.dx > 0 ? w : -w, true); setTimeout(onGone, 200); } else set(0, true);
+  };
+  // a swipe must not also open the notification
+  const click = (e) => { if (ref.current && ref.current.style.transform && ref.current.style.transform !== 'translateX(0px)') { e.stopPropagation(); e.preventDefault(); } };
+  return <div ref={ref} class="swipe" onTouchStart={down} onTouchMove={move} onTouchEnd={up} onTouchCancel={up} onClickCapture={click}>{children}</div>;
+}
 // the bell: app messages (results, wins, predictions) and player activity (likes, comments, follows) — tap to open
 export function Notifications() {
   const [, tick] = useState(0);
@@ -239,13 +257,15 @@ export function Notifications() {
       <BackBar title="Notifications" />
       {l.length > 0 && <div style="display:flex;justify-content:flex-end;padding:0 16px 6px"><button class="plain meta" style="font-weight:700;font-size:12.5px" onClick={() => { markRead(null); tick((x) => x + 1); }}>Mark all as read</button></div>}
       {l.length ? <div class="list">{l.map((n) => (
-        <button key={n.id} class={n.read ? 'lr nt' : 'lr nt unread'} onClick={() => open(n)}>
-          <span class="li2">{ICON[n.kind] || '🔔'}</span>
-          <b>{n.title.replace(/^[^A-Za-z0-9]+\s/, '')}<br /><small>{n.body}</small><small class="nt-t">{ago(n.at)}</small></b>
-          {!n.read && <i class="nt-dot" />}
-        </button>
+        <SwipeAway key={n.id} onGone={() => { removeNote(n.id); tick((x) => x + 1); }}>
+          <button class={n.read ? 'lr nt' : 'lr nt unread'} onClick={() => open(n)}>
+            <span class="li2">{ICON[n.kind] || '🔔'}</span>
+            <b>{n.title.replace(/^[^A-Za-z0-9]+\s/, '')}<br /><small>{n.body}</small><small class="nt-t">{ago(n.at)}</small></b>
+            {!n.read && <i class="nt-dot" />}
+          </button>
+        </SwipeAway>
       ))}</div> : <div class="qpanel" style="margin:0 16px"><div class="empty">No notifications yet. Results, wins, new predictions, likes and comments show here.</div></div>}
-      <div class="meta ctr" style="font-size:12px;margin:12px 16px">Choose what you get in Settings → Notifications.</div>
+      <div class="meta ctr" style="font-size:12px;margin:12px 16px">Swipe a notification left or right to remove it. Choose what you get in Settings → Notifications.</div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { TopBar, go, IconSearch, ls } from '../ui.jsx';
 import { fmtLong, istNow, dmy, RESULT_AT, istMinutes, LIVE_START, LIVE_END, parseDmy } from '../data/games.js';
 import { Sheet } from '../social/Sheet.jsx';
 import { QuickFab, QuickScan, Pop } from './Quick.jsx';
+import { cfg } from '../data/remote.js';
 
 const IconList = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>;
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -64,12 +65,18 @@ export function Home({ draws: all, ready, onRefresh }) {
   const reload = () => { const sc = document.scrollingElement; if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' }); setSpin((x) => x + 1); if (onRefresh) onRefresh(); };
   const [find, setFind] = useState(false);
   const [quick, setQuick] = useState(false);
+  // one message card from data/config.json ({ notice: { id, text, link? } }); closed per id
+  const nt = cfg().notice; const [shut, setShut] = useState(() => ls.get('nk_notice_shut', ''));
+  const showNote = nt && nt.text && shut !== String(nt.id || nt.text);
+  const openNote = () => { if (!nt.link) return; if (nt.link.startsWith('/')) go(nt.link); else { try { window.open(nt.link, '_system'); } catch (e) { /* ignore */ } } };
   return (
     <div>
       <div class="sticky-top"><TopBar />
       <div class="hcards"><button class="hcard" onClick={reload}><span key={spin} class={spin ? 'spin1' : ''}><IconList /></span><span>Latest Results</span></button><button class="hcard" aria-label="Search results by date" onClick={() => setFind(true)}><IconSearch /><span>Search date</span></button></div></div>
-      {!ready && <div class="empty">Loading…</div>}
-      <div class="rc" key={'rc' + spin}>{draws.map((d, k) => <Card key={d.date} d={d} k={k} today={today} />)}</div>
+      {showNote && <div class="hnote" onClick={openNote}><span>📢</span><p>{nt.text}</p><button class="ib" aria-label="Close" onClick={(e) => { e.stopPropagation(); const k = String(nt.id || nt.text); ls.set('nk_notice_shut', k); setShut(k); }}>×</button></div>}
+      {/* first open: card shapes while the list downloads, so the page is never blank */}
+      {!ready && !draws.length ? <div class="rc">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} class="rcard skel"><div class="top"><span class="sk" style="width:58%" /></div><div class="sk" style="width:80%;height:16px;margin-top:10px" /><div class="sk" style="width:40%;margin-top:8px" /></div>)}</div>
+        : <div class="rc" key={'rc' + spin}>{draws.map((d, k) => <Card key={d.date} d={d} k={k} today={today} />)}</div>}
       {find && <Search draws={all} onClose={() => setFind(false)} />}
       {ready && <QuickFab onClick={() => setQuick(true)} />}
       {quick && <QuickScan draws={draws} onClose={() => setQuick(false)} />}

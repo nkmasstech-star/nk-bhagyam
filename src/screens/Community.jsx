@@ -103,7 +103,6 @@ function Comments({ p, onClose }) {
         </div>); }) : <div class="empty">No comments yet.</div>}
       <div class="qcmt-in"><input class={hasBadWord(v) ? 'qinput bad' : 'qinput'} maxLength={200} placeholder="Write a comment" value={v} onInput={(e) => { setV(e.currentTarget.value); setErr(''); }} /><button class="qbtn" style="width:auto;padding:0 16px" disabled={!v.trim() || hasBadWord(v)} onClick={send}>Send</button></div>
       {err && <div class="qerr" style="margin-top:8px">{err}</div>}
-      <div class="meta" style="font-size:11.5px;margin-top:8px">No phone numbers, links, payment requests or bad words.</div>
     </Sheet>
   );
 }
@@ -152,7 +151,6 @@ function GroupsTab() {
   return (
     <div>
       {GROUPS.map((g) => <button key={g.id} class="qgrp" onClick={() => setOpen(g.id)}><span class="gi">👥</span><div><b>{g.name}</b><small>{g.about} · {groupMembers(g.id).length} members</small></div>{j.includes(g.id) ? <i class="pillj">Joined</i> : <i>›</i>}</button>)}
-      <div class="meta ctr" style="font-size:12px;margin:8px 0">Creating your own group comes with the online community.</div>
     </div>
   );
 }
@@ -193,7 +191,6 @@ export function Community() {
         {tab === 'leaders' && <LeadersTab />}
         {(tab === 'all' || tab === 'following') && list.length === 0 && <div class="qpanel"><div class="empty">{tab === 'following' ? 'Follow players to see their posts here.' : 'No posts yet.'}</div></div>}
         {(tab === 'all' || tab === 'following') && list.slice(0, 40).map((p, i) => [<PostCard key={p.id} p={p} onEdit={(x) => setComp({ edit: x })} />, (i + 1) % AD_FEED_EVERY === 0 ? <NativeAd key={'ad' + i} style="margin:0 0 10px" /> : null])}
-        <div class="meta ctr" style="font-size:12px;margin:6px 0 10px">Sample players for testing. Posts are shared online once the community goes live.</div>
       </div>
       <Fab onClick={() => { const w = postWindow(); if (!w.open) { toast(w.msg); return; } if (postedToday()) { toast('You have already posted for this draw. See your post in Profile.'); return; } setComp({}); }} />
       {comp && <Composer edit={comp.edit} onClose={() => setComp(null)} />}

@@ -727,3 +727,18 @@ html,body{overflow-x:clip;max-width:100%}
 .nad-media.sq{width:120px;height:120px;flex:none}
 .nad-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.nad-col b{font-size:14px}.nad-col small{color:var(--mute);font-size:11.5px}.nad-col span{flex:1}
 .nad.small .nad-cta{height:34px}
+
+/* 1.0.1: loading card shapes + Home notice card */
+.rcard.skel { pointer-events: none; }
+.sk { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--line) 25%, var(--card) 50%, var(--line) 75%); background-size: 200% 100%; animation: skshine 1.2s linear infinite; }
+@keyframes skshine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.hnote { display: flex; align-items: center; gap: 10px; margin: 0 16px 12px; padding: 12px 10px 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(20, 40, 80, .08); }
+.hnote > span { font-size: 20px; }
+.hnote p { flex: 1; margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+/* 1.0.1: swipe-to-remove notifications */
+.swipe{touch-action:pan-y;will-change:transform}.swipe .lr{border-top:0}.swipe+.swipe{border-top:1px solid var(--line)}
+/* 1.0.1: other languages — profile stat labels wrap instead of overlapping, tabs wrap instead of being cut */
+[data-lang] .pfc-stats{gap:6px}
+[data-lang] .pfc-stats span{white-space:normal;overflow-wrap:anywhere;font-size:9.5px;line-height:1.2;min-height:2.4em;display:flex;align-items:flex-end;justify-content:center}
+[data-lang] .qtabs{flex-wrap:wrap;overflow-x:visible}
+[data-lang] .qtab{white-space:nowrap}

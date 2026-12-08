@@ -34,7 +34,7 @@ export const notes = () => ls.get('nk_notes', []);
 export function addNote(kind, title, body, to, key) {
   if (!pushOn() || !prefs()[kind]) return;
   const l = notes();
-  if (key && l.some((n) => n.key === key)) return; // once only
+  if (key && (l.some((n) => n.key === key) || ls.get('nk_notes_gone', []).includes(key))) return; // once only (and never back after a swipe-away)
   l.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind, title, body, to, key, at: Date.now(), read: false });
   ls.set('nk_notes', l.slice(0, 60));
   ls.set('nk_unread', l.filter((n) => !n.read).length);
@@ -43,4 +43,11 @@ export function addNote(kind, title, body, to, key) {
 export function markRead(id) {
   const l = notes().map((n) => (id == null || n.id === id ? { ...n, read: true } : n));
   ls.set('nk_notes', l); ls.set('nk_unread', l.filter((n) => !n.read).length); dispatchEvent(new Event('nk-unread'));
+}
+// swiped away: gone from the list, and its key is remembered so the same message isn't added again
+export function removeNote(id) {
+  const all = notes(); const n = all.find((x) => x.id === id); if (!n) return;
+  if (n.key) ls.set('nk_notes_gone', [n.key, ...ls.get('nk_notes_gone', [])].slice(0, 120));
+  const l = all.filter((x) => x.id !== id);
+  ls.set('nk_notes', l); ls.set('nk_unread', l.filter((x) => !x.read).length); dispatchEvent(new Event('nk-unread'));
 }

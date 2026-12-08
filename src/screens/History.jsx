@@ -1,5 +1,6 @@
 import { BackBar, go, Pen, PenWide, Confetti, Disclaimer } from '../ui.jsx';
 import { fmtLong, dayNum, monShort, inr, istNow, dmy } from '../data/games.js';
+import { winAllowed } from '../data/remote.js';
 import { predForCached, predForHistory, check3, check4, resultOrSample, powerNK, isFinal } from '../data/predictions.js';
 
 // finished draws: today counts as soon as its full result is in
@@ -7,7 +8,7 @@ const past = (draws) => draws.filter((d) => d.date !== dmy(istNow()) || isFinal(
 const Dg = ({ ch, on, k }) => <span class="dg">{ch}{on && <Pen k={k} />}</span>;
 
 function List({ draws, base, winOf, sub, title = 'History Predictions', onlyWins }) {
-  const rows = past(draws).map((d) => ({ d, w: winOf(d) })).filter((x) => !onlyWins || x.w);
+  const rows = past(draws).filter((d) => !onlyWins || winAllowed(d.date)).map((d) => ({ d, w: winOf(d) })).filter((x) => !onlyWins || x.w);
   return (
     <div>
       <BackBar title={title} />
@@ -53,7 +54,7 @@ export const c3 = (d) => {
   return { r, p, c };
 };
 export function History3({ draws }) {
-  const wins = draws.slice(0, 60).map((d) => ({ d, w: c3(d) })).filter((x) => x.w.c && x.w.c.win);
+  const wins = draws.slice(0, 60).filter((d) => winAllowed(d.date)).map((d) => ({ d, w: c3(d) })).filter((x) => x.w.c && x.w.c.win);
   return (
     <div>
       <BackBar title="Winnings" />
