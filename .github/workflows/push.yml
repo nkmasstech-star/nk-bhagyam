@@ -2,7 +2,7 @@ name: Push messages
 on:
   workflow_dispatch:
     inputs:
-      mode: { description: 'daily or activity', default: 'daily' }
+      mode: { description: 'daily, activity or wintest', default: 'daily' }
       kind: { description: 'force one daily message: morning, live, results, next (empty = by time)', default: '' }
   schedule:
     - cron: '20 3 * * *'                 # 8:50 AM IST  - today's predictions
@@ -14,7 +14,7 @@ on:
     - cron: '25 14 * * *'
     - cron: '*/5 * * * *'                # player activity (likes, comments, follows, shares)
 permissions:
-  contents: read
+  contents: write   # win pictures are saved in the win-cards branch
   id-token: write
 concurrency: { group: "push-${{ github.event.schedule == '*/5 * * * *' && 'act' || github.event.inputs.mode || 'daily' }}", cancel-in-progress: false }
 jobs:
@@ -33,9 +33,12 @@ jobs:
           service_account: malabar-push@malabar-results.iam.gserviceaccount.com
       - name: Install
         run: |
-          if [ "$MODE" = "daily" ]; then npm ci --ignore-scripts --no-audit --no-fund; fi
+          if [ "$MODE" != "activity" ]; then npm ci --ignore-scripts --no-audit --no-fund; fi
           npm i --no-save --no-audit --no-fund firebase-admin linkedom esbuild
+          # the win picture is drawn with headless Chromium (only for the result message)
+          if [ "$MODE" != "activity" ]; then npm i --no-save --no-audit --no-fund playwright && npx playwright install --with-deps chromium >/dev/null; fi
       - name: Bundle the app's result code
-        if: env.MODE == 'daily'
+        if: env.MODE != 'activity'
         run: npx esbuild tools/push-app.js --bundle --platform=node --format=esm --jsx=automatic --jsx-import-source=preact --alias:@capacitor/core=./tools/shim-capacitor.js --outfile=tools/.push-app.mjs --log-level=warning
       - run: node tools/push.mjs "$MODE" "${{ github.event.inputs.kind }}"
+        env: { GITHUB_TOKEN: '${{ github.token }}' }

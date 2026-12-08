@@ -26,14 +26,62 @@ initializeApp({ credential: applicationDefault(), projectId: 'malabar-results' }
 const db = getFirestore(); const fcm = getMessaging();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function sendTopic(kind, t, to) {
-  const id = await fcm.send({
-    topic: kind,
-    notification: { title: t.title, body: t.body },
-    data: { to: to || '/home', kind },
-    android: { priority: 'high', notification: { channelId: 'main', icon: 'ic_stat_m', color: '#1A8CFF' }, ttl: 6 * 3600 * 1000 },
-  });
-  console.log('sent', kind, id, '|', t.title);
+// image: an https picture shown when the notification is pulled down (win days)
+const msgFor = (kind, t, to, image) => ({
+  notification: { title: t.title, body: t.body, ...(image ? { imageUrl: image } : {}) },
+  data: { to: to || '/home', kind },
+  android: { priority: 'high', notification: { channelId: 'main', icon: 'ic_stat_m', color: '#1A8CFF', ...(image ? { imageUrl: image } : {}) }, ttl: 6 * 3600 * 1000 },
+});
+async function sendTopic(kind, t, to, image) {
+  const id = await fcm.send({ topic: kind, ...msgFor(kind, t, to, image) });
+  console.log('sent', kind, id, '|', t.title, image ? '| with picture' : '');
+}
+
+// ---------- win picture: drawn here, saved in the repo's "win-cards" branch, linked in the notification ----------
+const REPO = process.env.GITHUB_REPOSITORY || 'nkmasstech-star/nk-bhagyam';
+const BR = 'win-cards';
+async function gh(path, opts = {}) {
+  const r = await fetch('https://api.github.com/repos/' + REPO + path, { ...opts, headers: { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', ...(opts.headers || {}) } });
+  if (!r.ok && r.status !== 404) throw new Error('GitHub ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  return r.status === 404 ? null : r.json();
+}
+async function publishPicture(file, name) {
+  if (!(await gh('/git/ref/heads/' + BR))) { // first time: make the branch from main
+    const main = await gh('/git/ref/heads/main');
+    await gh('/git/refs', { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + BR, sha: main.object.sha }) });
+  }
+  const { readFileSync } = await import('node:fs');
+  const path = 'win/' + name;
+  const old = await gh('/contents/' + path + '?ref=' + BR);
+  await gh('/contents/' + path, { method: 'PUT', body: JSON.stringify({ message: 'Win picture ' + name + ' [skip ci]', branch: BR, content: readFileSync(file).toString('base64'), ...(old ? { sha: old.sha } : {}) }) });
+  return `https://raw.githubusercontent.com/${REPO}/${BR}/${path}`;
+}
+async function winPicture(d) {
+  try {
+    const w = A.winCard(d);
+    if (!w.ticket || !w.chips.length) return null;
+    const { renderCard } = await import('./win-card.mjs');
+    const file = `/tmp/win-${d.date}.jpg`;
+    await renderCard(w, file);
+    const url = await publishPicture(file, `win-${d.date}.jpg`);
+    console.log('win picture', url, JSON.stringify(w.chips));
+    return url;
+  } catch (e) { console.log('win picture failed, sending text only:', e.message); return null; }
+}
+
+// test: the newest registered phone gets the win notification of the most recent draw that had a win
+async function winTest() {
+  A = await import('./.push-app.mjs');
+  const { draws } = await A.loadDraws(); A.setHistory(draws);
+  let d = null;
+  for (const x of draws.slice(0, 40)) { if (!A.finalResult(x)) await A.loadResult(x).catch(() => {}); if (A.finalResult(x) && A.winsFor(x).length) { d = x; break; } }
+  if (!d) { console.log('no win in recent draws'); return; }
+  const pic = await winPicture(d);
+  const snap = await db.collection('tokens').orderBy('at', 'desc').limit(1).get();
+  if (snap.empty) { console.log('no phone token'); return; }
+  const t = A.PUSH_TEXT.results(d, A.winsFor(d));
+  const id = await fcm.send({ token: snap.docs[0].data().token, ...msgFor('results', { title: '[TEST] ' + t.title, body: t.body }, '/h3', pic) });
+  console.log('test sent', id, d.date, pic);
 }
 
 async function daily() {
@@ -56,7 +104,8 @@ async function daily() {
     if (want === 'results') {
       if (!fin) { console.log('result not final yet', r && r.complete); return; }
       const w = A.winsFor(td);
-      await sendTopic('results', A.PUSH_TEXT.results(td, w), w.length ? '/h3' : '/result/' + today); await mark('results');
+      const pic = w.length ? await winPicture(td) : null;
+      await sendTopic('results', A.PUSH_TEXT.results(td, w), w.length ? '/h3' : '/result/' + today, pic); await mark('results');
     } else {
       const any = A.readResult(td.date);
       if (!fin && !FORCE && any && any.first) { console.log('no final result yet, next predictions wait'); return; } // no draw today: send anyway
@@ -93,5 +142,5 @@ async function activity() {
   }
 }
 
-await (MODE === 'activity' ? activity() : daily());
+await (MODE === 'activity' ? activity() : MODE === 'wintest' ? winTest() : daily());
 process.exit(0);
