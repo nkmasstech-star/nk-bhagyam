@@ -42,3 +42,10 @@
 # keep line numbers for readable crash reports
 -keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
 -renamesourcefileattribute SourceFile
+# Firebase Auth plugin has optional providers we don't include (Facebook, Play Games, etc.)
+-dontwarn com.facebook.**
+-dontwarn com.google.android.gms.games.**
+-dontwarn com.twitter.**
+-dontwarn org.slf4j.**
+-dontwarn javax.annotation.**
+-dontwarn org.jetbrains.annotations.**
