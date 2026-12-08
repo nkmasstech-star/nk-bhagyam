@@ -80,7 +80,12 @@ async function winTest() {
   const snap = await db.collection('tokens').orderBy('at', 'desc').limit(6).get();
   const t = A.PUSH_TEXT.results(d, A.winsFor(d));
   for (const doc of snap.docs) { // newest phone that is still registered
-    try { const id = await fcm.send({ token: doc.data().token, ...msgFor('results', { title: '[TEST] ' + t.title, body: t.body }, '/h3', pic) }); console.log('test sent', id, d.date, pic); return; } catch (e) { console.log('skip old token', doc.id, e.code || e.message); }
+    const x = doc.data(); console.log('token doc', doc.id, 'saved', new Date(x.at).toISOString(), String(x.token).slice(0, 12) + '…');
+    try {
+      const id = await fcm.send({ token: x.token, ...msgFor('results', { title: '[TEST] ' + t.title, body: t.body }, '/h3', pic) }); console.log('test sent', id, d.date, pic);
+      const id2 = await fcm.send({ token: x.token, ...msgFor('results', { title: '[TEST 2] Plain text check', body: 'If you see this, push works. Picture test is the other message.' }, '/home') }); console.log('plain sent', id2);
+      return;
+    } catch (e) { console.log('skip old token', doc.id, e.code || e.message); }
   }
   console.log('no registered phone');
 }
