@@ -21,7 +21,10 @@ export const pushOn = () => ls.get('nk_push', true);
 
 // the 4 daily messages (server uses the same wording; {game} etc. filled in)
 export const PUSH_TEXT = {
-  morning: (g) => ({ title: `🎯 ${g.name} ${g.code} · predictions are ready`, body: `Today's ABC Board, 3 Digit, BC, 4 Digit and 4D numbers are waiting. Did yesterday's numbers hit? Open and check before the 3 PM draw.` }),
+  // y = { name, code, wins } of the previous draw when it had wins (push sender); otherwise the normal message
+  morning: (g, y) => (y && y.wins && y.wins.length
+    ? { title: `🎯 ${g.name} ${g.code} · predictions are ready — yesterday we won!`, body: `Yesterday's ${y.name} ${y.code} matched: ${y.wins.join(', ')}. Today's ABC Board, 3 Digit, BC, 4 Digit and 4D numbers are waiting. Open and check before the 3 PM draw.` }
+    : { title: `🎯 ${g.name} ${g.code} · predictions are ready`, body: `Today's ABC Board, 3 Digit, BC, 4 Digit and 4D numbers are waiting. Did yesterday's numbers hit? Open and check before the 3 PM draw.` }),
   live: (g) => ({ title: `🔴 ${g.name} ${g.code} goes live in a few minutes`, body: `The draw starts at 3:00 PM. Watch every prize come in live and check your numbers the moment they appear.` }),
   results: (g, wins) => (wins.length
     ? { title: `🏆 ${g.name} ${g.code} · full result is out — we have wins!`, body: `Matched today: ${wins.join(', ')}. Tap to see the winning numbers and the full result.` }

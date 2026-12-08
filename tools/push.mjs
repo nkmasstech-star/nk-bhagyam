@@ -100,7 +100,18 @@ async function daily() {
   const want = FORCE || (m >= 8 * 60 + 40 && m < 11 * 60 ? 'morning' : m >= 14 * 60 + 30 && m < 15 * 60 + 15 ? 'live' : m >= 15 * 60 + 15 && m < 19 * 60 ? 'results' : m >= 19 * 60 + 20 && m < 22 * 60 ? 'next' : '');
   console.log('IST', today, Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'), 'draw', td.name, td.code, '->', want || 'nothing now');
   if (!want || (done(want) && !FORCE)) return;
-  if (want === 'morning') { await sendTopic('morning', A.PUSH_TEXT.morning(td), '/nk'); await mark('morning'); }
+  if (want === 'morning') {
+    // the previous finished draw: if our numbers won there, say so (with its win picture)
+    let y = null; let pic = null;
+    const prev = draws.find((x) => x.date !== today && /\d/.test(x.date) && x.date.split('-').reverse().join('') < today.split('-').reverse().join(''));
+    if (prev) {
+      if (!A.finalResult(prev)) await A.loadResult(prev).catch(() => {});
+      const w = A.finalResult(prev) ? A.winsFor(prev) : [];
+      if (w.length) { y = { name: prev.name, code: prev.code, wins: w }; pic = await winPicture(prev); }
+      console.log('previous draw', prev.date, prev.code, 'wins:', w.join(' | ') || 'none');
+    }
+    await sendTopic('morning', A.PUSH_TEXT.morning(td, y), '/nk', pic); await mark('morning');
+  }
   if (want === 'live') { await sendTopic('live', A.PUSH_TEXT.live(td), '/result/' + today); await mark('live'); }
   if (want === 'results' || want === 'next') {
     // the result must be final (verified on two sites, or the same complete result on two checks in a row)
