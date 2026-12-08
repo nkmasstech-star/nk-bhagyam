@@ -34,9 +34,8 @@ jobs:
       - name: Install
         run: |
           if [ "$MODE" != "activity" ]; then npm ci --ignore-scripts --no-audit --no-fund; fi
-          npm i --no-save --no-audit --no-fund firebase-admin linkedom esbuild
-          # the win picture is drawn with headless Chromium (only for the result message)
-          if [ "$MODE" != "activity" ]; then npm i --no-save --no-audit --no-fund playwright && npx playwright install --with-deps chromium >/dev/null; fi
+          # the win picture is drawn with headless Chromium (daily / wintest only); one npm i, so nothing gets pruned
+          if [ "$MODE" != "activity" ]; then npm i --no-save --no-audit --no-fund firebase-admin linkedom esbuild playwright && npx playwright install --with-deps chromium >/dev/null; else npm i --no-save --no-audit --no-fund firebase-admin linkedom esbuild; fi
       - name: Bundle the app's result code
         if: env.MODE != 'activity'
         run: npx esbuild tools/push-app.js --bundle --platform=node --format=esm --jsx=automatic --jsx-import-source=preact --alias:@capacitor/core=./tools/shim-capacitor.js --outfile=tools/.push-app.mjs --log-level=warning
