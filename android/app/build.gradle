@@ -6,6 +6,9 @@ def relName = System.getenv("VERSION_NAME") ?: ("0.1." + buildNum)
 android {
     namespace = "com.nkbhagyam.app"
     compileSdk = rootProject.ext.compileSdkVersion
+    // NDK from the GitHub runner: needed to write native debug symbols into the Play bundle
+    def ndkHome = System.getenv("ANDROID_NDK_LATEST_HOME") ?: System.getenv("ANDROID_NDK_HOME")
+    if (ndkHome) { ndkPath = ndkHome }
     defaultConfig {
         applicationId "com.malabar.results"
         minSdkVersion rootProject.ext.minSdkVersion
