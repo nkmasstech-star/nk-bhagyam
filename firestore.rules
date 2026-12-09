@@ -7,6 +7,13 @@ service cloud.firestore {
     function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function step(f) { return request.resource.data[f] - resource.data[f] == 1 || request.resource.data[f] - resource.data[f] == -1; }
     function okText(t) { return t is string && t.size() <= 200; }
+    // the owner's admin page (masstech-apps.web.app/admin)
+    function isAdmin() { return signedIn() && request.auth.token.email == 'nkmasstech@gmail.com' && request.auth.token.email_verified == true; }
+    // a player the admin suspended cannot post or comment until banUntil (ms)
+    function notBanned() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('banUntil', 0) < request.time.toMillis(); }
+
+    // admin page: app switches (pub/config) and messages to all players (pub/push); everyone may read
+    match /pub/{d} { allow read: if true; allow write: if isAdmin(); }
 
     match /users/{uid} {
       allow read: if true;
@@ -15,7 +22,8 @@ service cloud.firestore {
                         && request.resource.data.get('nameEdits', 0) <= 3 && request.resource.data.get('avatarEdits', 0) <= 3
                         && request.resource.data.get('photo', '').size() < 150000)
                     || (signedIn() && only(['followers']) && step('followers'))
-                    || (signedIn() && !isMe(uid) && only(['photoReports']) && step('photoReports'));
+                    || (signedIn() && !isMe(uid) && only(['photoReports']) && step('photoReports'))
+                    || (isAdmin() && only(['banUntil', 'strikes', 'photo', 'photoReports']));
       allow delete: if isMe(uid);
       match /likes/{pid} { allow read, write: if isMe(uid); }
       match /following/{t} { allow read: if true; allow write: if isMe(uid); }
@@ -30,20 +38,22 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
                     && request.resource.data.up == 0 && request.resource.data.cmt == 0 && request.resource.data.reports == 0
                     && request.resource.data.sets is list && request.resource.data.sets.size() >= 1 && request.resource.data.sets.size() <= 4
-                    && okText(request.resource.data.get('text', ''));
+                    && okText(request.resource.data.get('text', '')) && notBanned();
       allow update: if (signedIn() && resource.data.uid == request.auth.uid && only(['sets', 'text', 'edited'])
                         && request.resource.data.sets.size() <= 4 && okText(request.resource.data.get('text', '')))
                     || (signedIn() && only(['up']) && step('up'))
                     || (signedIn() && only(['cmt']) && step('cmt'))
-                    || (signedIn() && only(['reports']) && step('reports'));
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+                    || (signedIn() && only(['reports']) && step('reports'))
+                    || (isAdmin() && only(['reports']) && request.resource.data.reports == 0);
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       match /comments/{cid} {
         allow read: if true;
-        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && okText(request.resource.data.text) && request.resource.data.reports == 0;
-        allow update: if signedIn() && only(['reports']) && step('reports');
-        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && okText(request.resource.data.text) && request.resource.data.reports == 0 && notBanned();
+        allow update: if (signedIn() && only(['reports']) && step('reports'))
+                      || (isAdmin() && only(['reports']) && request.resource.data.reports == 0);
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       }
-      match /reports/{uid} { allow create: if isMe(uid); }
+      match /reports/{uid} { allow create: if isMe(uid); allow read, delete: if isAdmin(); }
     }
 
     match /groups/{gid}/members/{uid} { allow read: if true; allow write: if isMe(uid); }

@@ -159,5 +159,32 @@ async function activity() {
   }
 }
 
-await (MODE === 'activity' ? activity() : MODE === 'wintest' ? winTest() : daily());
+// ---------- admin panel (masstech-apps.web.app/admin) ----------
+// pub/push { queue: [{ id, title, body, to, at }], sent: [ids] } -> every phone (all daily topics); pub/config -> data/config.json
+const ALL = "'morning' in topics || 'live' in topics || 'results' in topics || 'next' in topics";
+async function adminTasks() {
+  try {
+    const ref = db.doc('pub/push'); const s = await ref.get(); const x = s.exists ? s.data() : {};
+    const sent = new Set(x.sent || []);
+    for (const m of (x.queue || [])) {
+      if (sent.has(m.id) || Date.now() - (m.at || 0) > 24 * 3600e3) continue;
+      const id = await fcm.send({ condition: ALL, notification: { title: String(m.title).slice(0, 65), body: String(m.body || '').slice(0, 240) }, data: { to: m.to || '/home', kind: 'admin' }, android: { priority: 'high', notification: { channelId: 'main', icon: 'ic_stat_m', color: '#1A8CFF' }, ttl: 12 * 3600 * 1000 } });
+      console.log('admin push', m.id, id); sent.add(m.id);
+      await ref.set({ sent: [...sent].slice(-60) }, { merge: true });
+    }
+  } catch (e) { console.log('admin push failed', e.message); }
+  try {
+    const c = await db.doc('pub/config').get();
+    if (!c.exists || !process.env.GITHUB_TOKEN) return;
+    const want = c.data(); const keep = ['winnings', 'winsFrom', 'ads', 'notice', 'update'];
+    const cur = await gh('/contents/data/config.json?ref=main');
+    const old = JSON.parse(Buffer.from(cur.content, 'base64').toString());
+    const next = { ...old }; for (const k of keep) if (k in want) next[k] = want[k];
+    if (JSON.stringify(next) === JSON.stringify(old)) return;
+    await gh('/contents/data/config.json', { method: 'PUT', body: JSON.stringify({ message: 'App switches changed on the admin page [skip ci]', branch: 'main', sha: cur.sha, content: Buffer.from(JSON.stringify(next, null, 2) + '\n').toString('base64') }) });
+    console.log('config.json updated', JSON.stringify(next));
+  } catch (e) { console.log('config sync failed', e.message); }
+}
+
+await (MODE === 'activity' ? Promise.all([activity(), adminTasks()]) : MODE === 'wintest' ? winTest() : daily());
 process.exit(0);
