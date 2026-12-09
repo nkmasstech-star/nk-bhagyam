@@ -16,7 +16,14 @@ jobs:
         with:
           workload_identity_provider: projects/946784364439/locations/global/workloadIdentityPools/github/providers/github
           service_account: malabar-push@malabar-results.iam.gserviceaccount.com
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
       - name: Publish rules
         run: |
-          echo '{"firestore":{"rules":"firestore.rules"}}' > firebase.json
-          npx -y firebase-tools@14 deploy --only firestore:rules --project malabar-results --non-interactive
+          npm i --no-save --no-audit --no-fund firebase-admin >/dev/null
+          node -e "
+          const { initializeApp, applicationDefault } = require('firebase-admin/app');
+          const { getSecurityRules } = require('firebase-admin/security-rules');
+          initializeApp({ credential: applicationDefault(), projectId: 'malabar-results' });
+          getSecurityRules().releaseFirestoreRulesetFromSource(require('fs').readFileSync('firestore.rules', 'utf8'))
+            .then((r) => console.log('rules published', r.name)).catch((e) => { console.error(e.message); process.exit(1); });"
