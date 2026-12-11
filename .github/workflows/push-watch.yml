@@ -1,0 +1,71 @@
+name: Push watch (always on)
+# GitHub's cron runs hours late or gets dropped (Dec 2026: the 2:35 PM, results and 7:25 PM pushes never started),
+# so - like Q Spot's results watch - this job keeps itself running: it loops for ~5h40m, then starts its next run itself.
+#   daily pushes (predictions / live soon / results + wins / next draw): checked every 3 min from 2:25 PM to 10 PM IST,
+#     every 10 min the rest of the day (each kind is sent once a day; Firestore meta/push remembers)
+#   player activity + admin-page notifications + app switches: every loop (about 2-3 min)
+#   results history (data/*.json for the app): ~5:20 PM and ~7:05 PM IST, and once more ~9 PM IST
+# The cron line below only restarts the chain if it ever stops.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */2 * * *'
+permissions:
+  contents: write
+  actions: write
+  id-token: write
+concurrency:
+  group: push-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/946784364439/locations/global/workloadIdentityPools/github/providers/github
+          service_account: malabar-push@malabar-results.iam.gserviceaccount.com
+      - name: Install
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm i --no-save --no-audit --no-fund firebase-admin linkedom esbuild playwright
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Bundle the app's result code
+        run: npx esbuild tools/push-app.js --bundle --platform=node --format=esm --jsx=automatic --jsx-import-source=preact --alias:@capacitor/core=./tools/shim-capacitor.js --outfile=tools/.push-app.mjs --log-level=warning
+      - name: Watch loop
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "malabar-bot"; git config user.email "bot@users.noreply.github.com"
+          end=$(( $(date +%s) + 340*60 )); last_daily=0
+          while [ "$(date +%s)" -lt "$end" ]; do
+            now=$(date +%s)
+            ist=$((10#$(TZ=Asia/Kolkata date +%H%M))); day=$(TZ=Asia/Kolkata date +%F)
+            # daily pushes: busy window every loop, otherwise every 10 min
+            if { [ $ist -ge 1425 ] && [ $ist -le 2200 ]; } || [ $(( now - last_daily )) -ge 600 ]; then
+              timeout 600 node tools/push.mjs daily "" || echo "daily run failed"
+              last_daily=$(date +%s)
+            fi
+            timeout 240 node tools/push.mjs activity "" || echo "activity run failed"
+            # results history for the app
+            for slot in 1720:H1 1905:H2 2100:H3; do
+              t=${slot%%:*}; k=${slot##*:}
+              if [ $ist -ge $t ] && [ "$(eval echo \${$k:-})" != "$day" ]; then
+                eval "$k=$day"
+                git pull --rebase -q || true
+                timeout 600 node tools/history.mjs 10 daily || true
+                git add data/
+                if ! git diff --cached --quiet; then git commit -q -m "Results history update [skip ci]"; for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done; echo "history pushed $(date -u +%H:%M)"; fi
+              fi
+            done
+            sleep 120
+          done
+      - name: Start next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/push-watch.yml/dispatches -f ref=main

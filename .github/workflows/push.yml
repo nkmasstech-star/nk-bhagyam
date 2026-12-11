@@ -4,15 +4,7 @@ on:
     inputs:
       mode: { description: 'daily, activity or wintest', default: 'daily' }
       kind: { description: 'force one daily message: morning, live, results, next (empty = by time)', default: '' }
-  schedule:
-    - cron: '20 3 * * *'                 # 8:50 AM IST  - today's predictions
-    - cron: '5 9 * * *'                  # 2:35 PM IST  - live result soon
-    - cron: '50 9 * * *'                 # 3:20 PM IST  - full result + wins (repeats until the result is final)
-    - cron: '5,15,25,35,45,55 10-12 * * *'
-    - cron: '5,20 13 * * *'
-    - cron: '55 13 * * *'                # 7:25 PM IST  - next draw's predictions
-    - cron: '25 14 * * *'
-    - cron: '*/5 * * * *'                # player activity (likes, comments, follows, shares)
+  # schedules moved to push-watch.yml (always-on loop); this file is for manual runs (wintest, forced kinds)
 permissions:
   contents: write   # win pictures are saved in the win-cards branch
   id-token: write
